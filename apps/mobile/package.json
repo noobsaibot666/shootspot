@@ -49,7 +49,10 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "build:dev:android": "npx eas-cli@latest build --profile development --platform android",
-    "build:dev:ios": "npx eas-cli@latest build --profile development --platform ios"
+    "build:dev:ios": "npx eas-cli@latest build --profile development --platform ios",
+    "build:local:android:apk": "eas build --platform android --profile preview --local --output build-store/android-preview.apk",
+    "build:local:android:aab": "eas build --platform android --profile production --local --output build-store/android-production.aab",
+    "submit:android": "eas submit --platform android --path build-store/android-production.aab"
   },
   "private": true
 }
