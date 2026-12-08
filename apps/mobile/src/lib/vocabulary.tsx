@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { BEST_LIGHT_LABEL, GOOD_FOR_LABEL } from './labels';
+import { useSession } from './session';
 
 /**
  * Live tag lists (D-25): loaded from the API, cached on the phone, falling back to the built-in
@@ -23,6 +24,8 @@ interface VocabCtx {
 const Ctx = createContext<VocabCtx | null>(null);
 
 export function VocabularyProvider({ children }: { children: React.ReactNode }) {
+  const { state } = useSession();
+  const signedIn = state.status === 'signed-in';
   const [vocab, setVocab] = useState<Vocabulary>(FALLBACK);
   const [known, setKnown] = useState<Record<string, string>>({});
 
@@ -32,6 +35,7 @@ export function VocabularyProvider({ children }: { children: React.ReactNode }) 
         const f = cache();
         if (f.exists) setVocab(JSON.parse(await f.text()) as Vocabulary);
       } catch {}
+      if (!signedIn) return;
       try {
         const live = await api<Vocabulary>('/v1/vocabulary');
         setVocab(live);
@@ -40,7 +44,7 @@ export function VocabularyProvider({ children }: { children: React.ReactNode }) 
         await f.write(JSON.stringify(live));
       } catch {}
     })();
-  }, []);
+  }, [signedIn]);
 
   // Remember every label seen so hidden tags on old records still read well.
   useEffect(() => {

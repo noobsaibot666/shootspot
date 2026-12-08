@@ -73,7 +73,17 @@ export default function SignIn() {
     const c = err instanceof ApiError ? err.code : '';
     if (c === 'offline') return 'No connection. Try again when you are online.';
     if (c === 'rate_limited') return 'Too many attempts. Wait a minute and try again.';
+    if (c === 'forbidden') return 'Request blocked. Update the app or try again.';
+    if (c === 'server_error') return 'Server is unavailable right now. Try again in a moment.';
     return null;
+  }
+
+  function showMissingHint() {
+    if (!valid) setError('Enter a valid email address.');
+    else if (mode === 'create' && !longEnough)
+      setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
+    else if (mode === 'sign-in' && password.length === 0) setError('Enter your password.');
+    else if (!agreed) setError('Confirm that you are 18 or older and accept the terms below.');
   }
 
   async function run(action: () => Promise<void>, fail: (err: unknown) => string) {
@@ -217,7 +227,7 @@ export default function SignIn() {
                     autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
                     textContentType={mode === 'create' ? 'newPassword' : 'password'}
                     returnKeyType="go"
-                    onSubmitEditing={() => ready && void submit()}
+                    onSubmitEditing={() => (ready ? void submit() : showMissingHint())}
                   />
                 </View>
               ) : step === 'code' ? (

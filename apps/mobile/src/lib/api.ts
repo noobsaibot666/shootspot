@@ -55,7 +55,10 @@ export async function api<T = unknown>(
   } catch {
     throw new ApiError(0, 'offline');
   }
-  if (res.status === 401 && token) onUnauthorized?.();
+  if (res.status === 401 && token) {
+    await saveToken(null);
+    onUnauthorized?.();
+  }
   if (!res.ok) {
     let code = `http_${res.status}`;
     try {
@@ -68,13 +71,16 @@ export async function api<T = unknown>(
 
 async function authErrorCode(res: Response, fallback: string): Promise<string> {
   if (res.status === 429) return 'rate_limited';
+  if (res.status === 403) return 'forbidden';
+  if (res.status >= 500) return 'server_error';
   try {
-    const body = (await res.json()) as { code?: string };
-    const code = body.code ?? '';
+    const body = (await res.json()) as { code?: string; error?: string };
+    const code = body.code ?? body.error ?? '';
     if (res.status === 422 || code.startsWith('USER_ALREADY_EXISTS')) return 'account_exists';
     if (code === 'INVALID_EMAIL') return 'invalid_email';
     if (code === 'PASSWORD_TOO_SHORT' || code === 'PASSWORD_TOO_LONG')
       return 'invalid_password_length';
+    if (code === 'INVALID_EMAIL_OR_PASSWORD') return 'invalid_password';
   } catch {}
   return res.status === 422 ? 'account_exists' : fallback;
 }
@@ -82,10 +88,11 @@ async function authErrorCode(res: Response, fallback: string): Promise<string> {
 /** Email and password (D-43); the email code is for a forgotten password and older accounts. */
 export const auth = {
   async signUp(email: string, password: string) {
+    const fallbackName = email.split('@')[0]?.trim().slice(0, 60) || 'Member';
     const res = await fetch(`${API_URL}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...APP_HEADERS },
-      body: JSON.stringify({ email, password, name: '' }),
+      body: JSON.stringify({ email, password, name: fallbackName }),
     }).catch(() => null);
     if (!res) throw new ApiError(0, 'offline');
     const issued = res.headers.get('set-auth-token');
@@ -102,7 +109,7 @@ export const auth = {
     if (!res) throw new ApiError(0, 'offline');
     const issued = res.headers.get('set-auth-token');
     if (!res.ok || !issued)
-      throw new ApiError(res.status, res.status === 429 ? 'rate_limited' : 'invalid_password');
+      throw new ApiError(res.status, await authErrorCode(res, 'invalid_password'));
     await saveToken(issued);
   },
   async sendCode(email: string) {
