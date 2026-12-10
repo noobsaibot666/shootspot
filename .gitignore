@@ -36,6 +36,7 @@ coverage/
 .expo/
 ios/Pods/
 android/.gradle/
+**/.gradle/
 android/app/build/
 
 # Next.js generated

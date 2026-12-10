@@ -1,10 +1,18 @@
 import * as SecureStore from 'expo-secure-store';
 
-/** API base URL, inlined at build time. On a phone this must be a LAN or public address. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:4000').replace(
-  /\/$/,
-  '',
-);
+/** The public API, reachable on Wi-Fi and mobile data alike. */
+const PUBLIC_API_URL = 'https://shootspot-api.expose-u.com';
+const PRIVATE_HOST = /^https?:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+
+/**
+ * API base URL, inlined at build time. Development builds may point at a LAN address; release
+ * builds never do: a home-network address only works on that Wi-Fi and shows "You're offline"
+ * everywhere else (build 21 shipped with one), so a release build falls back to the public API.
+ */
+const configured = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://127.0.0.1:4000' : '');
+export const API_URL = (
+  !__DEV__ && (!configured || PRIVATE_HOST.test(configured)) ? PUBLIC_API_URL : configured
+).replace(/\/$/, '');
 
 /** The app identifies itself to the auth endpoints with its scheme (native apps send no Origin). */
 const APP_HEADERS = { 'expo-origin': 'shootspot://' };
