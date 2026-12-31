@@ -26,7 +26,7 @@ Some cameras say _Full sensor width assumed_. For these, only the sensor size is
 - Tap to focus. Drag up or down to change the brightness.
 - **Frame lines** show 2.39, 1.85, 16:9 and other shapes inside the recording format.
 - The corner button shows or hides what lies outside the frame.
-- Under options you can turn on the grid, the level and the sun compass.
+- Under options you can turn on the grid, the safe areas (93% action, 90% title), the level and the sun compass.
 
 If a lens sees wider than your phone, the frame goes past the edge of the image and a note tells you.
 

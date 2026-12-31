@@ -56,6 +56,8 @@ export interface FinderState {
   ratio: number | null;
   /** Show what lies outside the frame. */
   surround: boolean;
+  /** Show the action and title safe areas. */
+  safeAreas: boolean;
   looks: SavedLook[];
   /** The look in use; strength 0 to 1. */
   look: { id: string; strength: number } | null;
@@ -119,6 +121,7 @@ const DEFAULTS: FinderState = {
   focal: 35,
   ratio: null,
   surround: true,
+  safeAreas: false,
   looks: [],
   look: null,
   calibration: {},

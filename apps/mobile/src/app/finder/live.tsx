@@ -40,7 +40,7 @@ import { cropToFrame } from '../../finder/capture';
 import { FocalStrip } from '../../finder/focal';
 import { LiveLook } from '../../finder/live-look';
 import { deleteLook, importLook, loadLook, lookName } from '../../finder/looks';
-import { readPhoneView, type PhoneView } from '../../finder/optics';
+import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
 import { addShot, currentList, shotPhoto, useShots } from '../../finder/shots';
 import { activeKit, activeLens, mm, setFinder, snapFocal, useFinder } from '../../finder/store';
 import { haptics } from '../../lib/device';
@@ -54,6 +54,8 @@ const PANEL_MIN = 206;
 /** Share of the live image the frame takes when the surroundings are shown. */
 const SURROUND_FILL = 0.84;
 const EV_PER_POINT = 1 / 120;
+/** Action and title safe areas, as a share of the frame (SMPTE ST 2046-1). */
+const SAFE_AREAS = [0.93, 0.9];
 
 /**
  * Director's viewfinder (2.1): shows how the chosen camera and lens frame what the phone sees.
@@ -267,7 +269,9 @@ function Finder() {
       ? 'Longer than this phone can zoom. The frame is drawn smaller.'
       : phone?.estimated && factor == null
         ? 'This phone does not report its angle of view. Calibrate for exact framing.'
-        : null;
+        : placed && device && isSoft(device, placed.zoom)
+          ? 'Digital zoom: the image looks softer here than through the real lens.'
+          : null;
 
   return (
     <View style={styles.root}>
@@ -341,6 +345,7 @@ function Finder() {
             box={{ width: screenW, height: boxH }}
             frame={placed.frame}
             grid={prefs.grid}
+            safeAreas={finder.safeAreas}
           />
         ) : null}
         {prefs.level ? (
@@ -517,6 +522,11 @@ function Finder() {
       <Sheet visible={sheet === 'options'} onClose={() => setSheet(null)}>
         <ToggleRow label="Grid" on={prefs.grid} onPress={() => setPrefs({ grid: !prefs.grid })} />
         <ToggleRow
+          label="Safe areas"
+          on={finder.safeAreas}
+          onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
+        />
+        <ToggleRow
           label="Level"
           on={prefs.level}
           onPress={() => setPrefs({ level: !prefs.level })}
@@ -589,6 +599,7 @@ function FrameMask(props: {
   box: { width: number; height: number };
   frame: { width: number; height: number };
   grid: boolean;
+  safeAreas: boolean;
 }) {
   const left = (props.box.width - props.frame.width) / 2;
   const top = (props.box.height - props.frame.height) / 2;
@@ -600,6 +611,22 @@ function FrameMask(props: {
       <View style={[styles.mask, { left: 0, width: left, top, height }]} />
       <View style={[styles.mask, { right: 0, width: left, top, height }]} />
       <View style={[styles.frame, { left, top, width, height }]} />
+      {props.safeAreas
+        ? SAFE_AREAS.map((k) => (
+            <View
+              key={k}
+              style={[
+                styles.safe,
+                {
+                  left: left + (width * (1 - k)) / 2,
+                  top: top + (height * (1 - k)) / 2,
+                  width: width * k,
+                  height: height * k,
+                },
+              ]}
+            />
+          ))
+        : null}
       {props.grid ? <Grid rect={{ left, top, width, height }} /> : null}
     </View>
   );
@@ -616,6 +643,11 @@ const styles = StyleSheet.create({
   none: { color: c.controlMuted, textAlign: 'center', marginTop: 80 },
   mask: { position: 'absolute', backgroundColor: c.mask },
   frame: { position: 'absolute', borderWidth: 1, borderColor: c.guide },
+  safe: {
+    position: 'absolute',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: c.controlMuted,
+  },
   level: { position: 'absolute', top: 12, alignSelf: 'center' },
   noteWrap: { position: 'absolute', bottom: 10, left: 16, right: 16, alignItems: 'center' },
   note: {

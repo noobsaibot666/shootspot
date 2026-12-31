@@ -18,6 +18,11 @@ export const mainZoom = (d: CameraDevice) =>
     ? (d.zoomLensSwitchFactors[0] ?? 1)
     : 1;
 
+/** Beyond this enlargement of the longest real lens the live image is visibly soft. */
+const SOFT_FROM = 2;
+export const isSoft = (d: CameraDevice, zoom: number) =>
+  zoom > SOFT_FROM * Math.max(mainZoom(d), ...d.zoomLensSwitchFactors);
+
 export interface PhoneView extends PhoneOptics {
   /** The phone did not report its angle of view: calibrating is needed for exact framing. */
   estimated: boolean;
