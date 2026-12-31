@@ -249,6 +249,13 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
   - [ ] **You:** sign in on the web with your app email + password and check the grid and a location (members who only ever used email codes set a password in the app first)
 - [ ] **4.4 Pick a cloud host for launch.** The NAS is for testing only and should not be the public production server.
 
+- [ ] **4.11 Viewfinder field test (2.1.0)** ⏱ 20 min, after Claude has put a test build on your iPhone (say when you want it):
+  - [ ] Stand 3 m from a wall or door you can measure. In the viewfinder pick **Full Frame**, **35 mm**, frame lines **Full**, phone sideways. The frame should cover **3.09 m** of the wall across (3% tolerance: 2.99 to 3.18 m). Repeat with 85 mm: **1.27 m** (1.23 to 1.31 m).
+  - [ ] If you have a real camera with you, compare the same lens side by side.
+  - [ ] Turn on a look, move around, and say if the image stutters. Take a shot with it.
+  - [ ] Save a few shots, reorder them, export one image and the PDF.
+  - [ ] Look through the camera and lens lists for anything you own that is missing or wrong.
+
 ---
 
 ## Decisions waiting for you

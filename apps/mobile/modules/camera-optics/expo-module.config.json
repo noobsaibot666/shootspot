@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CameraOpticsModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.cameraoptics.CameraOpticsModule"]
+  }
+}

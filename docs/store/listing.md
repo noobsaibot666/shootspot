@@ -40,6 +40,10 @@ Browse locations near you or anywhere else, filter by what you're shooting, and 
 
 Shared by the community: access and conditions change, so always check before you go.
 
+## What's new in 2.1.0 (draft)
+
+New: the Viewfinder tab. Choose a camera and lenses and see how they frame the location before you bring them. Hundreds of cameras, prime sets, zooms and anamorphic lenses, or your own. Save shots with their lens data, add a look, and export a shot list as PDF. Your shots stay on your phone.
+
 ## Keywords (iOS, 100 characters)
 
 location scouting,photography,film,locations,photo spots,golden hour,sun,shoot,filmmaker,scout

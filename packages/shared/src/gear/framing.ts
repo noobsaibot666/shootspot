@@ -59,6 +59,34 @@ export function frameOnPhone(view: Tan, phone: PhoneOptics, fill = 1): Framing {
   return { zoom, x, y, tooWide: x > over || y > over, tooLong: wanted > phone.maxZoom };
 }
 
+export interface PlacedFrame extends Framing {
+  /** Size of the live image on screen, centred in the box. */
+  live: { width: number; height: number };
+  /** Size of the frame on screen, centred in the box. */
+  frame: { width: number; height: number };
+}
+
+/**
+ * Lays the frame out on a portrait-locked screen. The recording frame stays level for the person
+ * holding the phone: turned sideways, its width runs along the long side of the screen.
+ * `box` is the space for the live image, in its own (portrait) shape.
+ */
+export function placeFrame(
+  view: Tan,
+  phone: PhoneOptics,
+  sideways: boolean,
+  box: { width: number; height: number },
+  fill = 1,
+): PlacedFrame {
+  const at1 = sideways ? phone.at1 : { x: phone.at1.y, y: phone.at1.x };
+  const f = frameOnPhone(view, { ...phone, at1 }, fill);
+  const across = sideways ? f.y : f.x;
+  const down = sideways ? f.x : f.y;
+  const scale = 1 / Math.max(1, across, down);
+  const live = { width: box.width * scale, height: box.height * scale };
+  return { ...f, live, frame: { width: live.width * across, height: live.height * down } };
+}
+
 /**
  * Correction factor from a measurement: an object `widthM` wide at `distanceM`, which filled
  * `fraction` of the live image's long side at `zoom`. Multiply `at1` by it.

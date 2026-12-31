@@ -17,11 +17,13 @@ The first time you sign in, a short onboarding asks for your name and for you to
 
 ## Browse locations
 
-The bar at the bottom has three tabs: **Feed**, **Map** and **Profile**, plus the camera button.
+The bar at the bottom has four tabs: **Feed**, **Map**, **Viewfinder** and **Profile**, plus the camera button.
 
 - **Feed** shows locations as a photo grid. The scope chip at the top switches between _Everywhere_, _Nearby_ and a place you search for. The filter sheet narrows the results by radius and tags.
 - **Map** shows the same locations as pins. Zoom in to split clusters, and tap a pin for a preview.
 - Tap a location to open it: the photo, the light and direction it was shot in, access and practical notes, and _Open in Maps_ for directions.
+
+The **Viewfinder** previews how a camera and lens frame a location. See the [Viewfinder guide](/shootspot/user-guide/viewfinder/).
 
 ## Capture and publish a location
 

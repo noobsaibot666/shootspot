@@ -3,7 +3,7 @@
     "name": "ShootSpot",
     "slug": "shootspot",
     "scheme": "shootspot",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
       },
       "infoPlist": {
         "NSSupportsLiveActivities": true,
-        "NSCameraUsageDescription": "ShootSpot uses the camera to photograph locations you scout.",
+        "NSCameraUsageDescription": "ShootSpot uses the camera to photograph locations you scout and to preview how a lens frames them.",
         "NSLocationWhenInUseUsageDescription": "ShootSpot uses your location to pin the place you photograph and to show locations near you. You can always place the pin manually instead."
       }
     },
@@ -54,7 +54,7 @@
         "expo-image-picker",
         {
           "photosPermission": "ShootSpot lets you import location photos you took. Their location and time prefill the pin; that data never leaves your phone.",
-          "cameraPermission": "ShootSpot uses the camera to photograph locations you scout.",
+          "cameraPermission": "ShootSpot uses the camera to photograph locations you scout and to preview how a lens frames them.",
           "microphonePermission": false
         }
       ],

@@ -33,6 +33,15 @@ Rules:
 
 ## Open requests
 
+- 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
+  - **New native parts:** local module `apps/mobile/modules/camera-optics`, plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
+  - **Check on Android:**
+    - Viewfinder tab → Open viewfinder: no "does not report its angle of view" note (that would mean `CameraOptics.read` returned nothing);
+    - a measured wall width is within 3% of the frame, upright and sideways, before calibrating;
+    - lens changes, zoom ring, frame lines, "wider than this phone" with an 8 mm lens;
+    - a look on the live image (Skia camera): smooth enough, right orientation and colours, and a saved shot matches it;
+    - import a `.cube`, export a shot image and a PDF.
+
 - 2026-10-22 mac → windows: **Next NAS deploy: API images from `main` or later.** The API now checks mail at startup (it logs `MAIL: SMTP login ok`, or `MAIL: …` with the reason, and sends it to Sentry). Email codes weren't arriving because `MAIL_FROM` was an @me.com address (see HANDWORK, "Email codes not arriving"); the owner is moving it to `no-reply@expose-u.com`.
 
 - 2026-10-21 mac → windows: **Please run `services/api` `test:int` on `3baff58` (D-42).** The Mac has no local test DB. New migration `011_light_merge` was only tested up/down on a throwaway Postgres 16.
@@ -63,6 +72,8 @@ Rules:
     - no slowdown from the extra frame output.
 
 ## Log
+
+- 2026-12-31 mac: **2.1.0 viewfinder built (phases A to D of [the plan](../docs/v2.1-viewfinder-plan.md)), not yet run on a phone.** Checked without a device: types, tests, iOS and Android JS bundles, look shader against the maths in CanvasKit, Swift and Kotlin module compiled against the SDKs with stubs, PDF layout in Chrome. No store build made. iOS needs `npx expo prebuild` and `pod install` before the next build (new native modules).
 
 - 2026-12-10 mac: **iOS 2.0.0 (23) uploaded to App Store Connect** (`0496fa8`), processing at Apple. Includes `ff803d7`: release builds always use the public API, even if `EXPO_PUBLIC_API_URL` is a LAN address (build 21 shipped with one and showed "You're offline" off the home Wi-Fi). Bundle checked: only `https://shootspot-api.expose-u.com`, Sentry DSN present. Build 22 (uploaded earlier today, before the fix) also uses the public API. Gradle cache files under `modules/publish-activity/android/.gradle/` are now untracked (`**/.gradle/` in `.gitignore`).
 

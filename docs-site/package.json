@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev --host 127.0.0.1",
+    "prebuild": "mkdir -p public/data && cp ../packages/shared/src/gear/cameras.json public/data/cameras.json",
     "build": "astro build",
     "check": "astro check",
     "preview": "astro preview --host 127.0.0.1"

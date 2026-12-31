@@ -76,6 +76,18 @@ function Navigator() {
           options={{ headerShown: false, animation: 'fade', animationDuration: 380 }}
         />
         <Stack.Screen name="projects/[id]" options={{ title: 'Project' }} />
+        {/* Viewfinder (2.1). No swipe-back over the live image: a sideways swipe changes lens. */}
+        <Stack.Screen
+          name="finder/live"
+          options={{ headerShown: false, animation: 'fade', gestureEnabled: false }}
+        />
+        <Stack.Screen name="finder/kit" options={{ title: 'Camera kit' }} />
+        <Stack.Screen name="finder/camera" options={{ title: 'Camera' }} />
+        <Stack.Screen name="finder/lens" options={{ title: 'Add lenses' }} />
+        <Stack.Screen name="finder/calibrate" options={{ title: 'Calibrate' }} />
+        <Stack.Screen name="finder/list/[id]" options={{ title: 'Shot list' }} />
+        <Stack.Screen name="finder/shot/[id]" options={{ title: 'Shot' }} />
+        <Stack.Screen name="credits" options={{ title: 'Data & open source' }} />
         <Stack.Screen name="settings" options={{ title: 'Menu' }} />
         <Stack.Screen name="blocked" options={{ title: 'Blocked members' }} />
         <Stack.Screen name="filters" options={{ headerShown: false, presentation: 'modal' }} />

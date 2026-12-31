@@ -297,6 +297,7 @@ export default function Settings() {
           label="Image licence"
           onPress={() => openLink(links.imageLicence)}
         />
+        <ListRow icon="film" label="Data & open source" onPress={() => router.push('/credits')} />
 
         <View style={{ height: space.lg }} />
         {deletion ? (

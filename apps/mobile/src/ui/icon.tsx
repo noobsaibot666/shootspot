@@ -8,6 +8,7 @@ const BookmarkSimpleIcon: PhosphorIcon =
 const CameraIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Camera').CameraIcon;
 const CameraRotateIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/CameraRotate').CameraRotateIcon;
+const CaretUpIcon: PhosphorIcon = require('phosphor-react-native/src/icons/CaretUp').CaretUpIcon;
 const CaretDownIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/CaretDown').CaretDownIcon;
 const CaretLeftIcon: PhosphorIcon =
@@ -20,6 +21,8 @@ const CheckCircleIcon: PhosphorIcon =
 const CircleIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Circle').CircleIcon;
 const CloudSlashIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/CloudSlash').CloudSlashIcon;
+const CornersOutIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/CornersOut').CornersOutIcon;
 const CompassIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Compass').CompassIcon;
 const CrosshairIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/Crosshair').CrosshairIcon;
@@ -79,6 +82,7 @@ const SlidersHorizontalIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/SlidersHorizontal').SlidersHorizontalIcon;
 const SquaresFourIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/SquaresFour').SquaresFourIcon;
+const RulerIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Ruler').RulerIcon;
 const SunIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Sun').SunIcon;
 const SunHorizonIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/SunHorizon').SunHorizonIcon;
@@ -148,6 +152,7 @@ const ICONS = {
   rejected: XCircleIcon,
   remove: MinusCircleIcon,
   rotate: DeviceRotateIcon,
+  ruler: RulerIcon,
   search: MagnifyingGlassIcon,
   settings: GearIcon,
   share: ExportIcon,
@@ -155,7 +160,9 @@ const ICONS = {
   sun: SunIcon,
   sunset: SunHorizonIcon,
   trash: TrashIcon,
+  up: CaretUpIcon,
   video: VideoCameraIcon,
+  viewfinder: CornersOutIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 type Base = keyof typeof ICONS;

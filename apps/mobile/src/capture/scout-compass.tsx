@@ -33,10 +33,13 @@ export function ScoutCompassOverlay(props: {
   headingAccuracy?: number | null;
   date?: Date;
   targetBearingDeg?: number | null;
+  /** Horizontal angle the live image covers; the camera screen's usual view when absent. */
+  viewDeg?: number;
 }) {
   const { preview, fix, headingDeg, headingAccuracy, targetBearingDeg } = props;
   const fallbackNow = useMemo(() => new Date(), []);
   const activeDate = props.date ?? fallbackNow;
+  const viewDeg = props.viewDeg ?? VIEW_FOV_DEG;
 
   const solar = useMemo(() => {
     if (!fix) return null;
@@ -67,7 +70,7 @@ export function ScoutCompassOverlay(props: {
   const w = preview.width;
   const h = preview.height;
   const horizonY = h * 0.58;
-  const pxPerDegX = w / VIEW_FOV_DEG;
+  const pxPerDegX = w / viewDeg;
   const pxPerDegY = (h * 0.42) / ELEVATION_SPAN_DEG;
 
   const projectX = (azDeg: number) => w / 2 + signedDeltaDeg(azDeg, headingDeg) * pxPerDegX;
@@ -79,7 +82,7 @@ export function ScoutCompassOverlay(props: {
     let current = '';
     for (const pt of solar.summary.sunPath) {
       const dx = signedDeltaDeg(pt.azimuthDeg, headingDeg);
-      if (pt.elevationDeg < -6 || Math.abs(dx) > VIEW_FOV_DEG * 0.75) {
+      if (pt.elevationDeg < -6 || Math.abs(dx) > viewDeg * 0.75) {
         if (current) {
           arcSegments.push(current);
           current = '';
@@ -94,12 +97,12 @@ export function ScoutCompassOverlay(props: {
   }
 
   const sunDelta = solar ? signedDeltaDeg(solar.sun.azimuthDeg, headingDeg) : null;
-  const sunInView = sunDelta != null && Math.abs(sunDelta) <= VIEW_FOV_DEG / 2;
+  const sunInView = sunDelta != null && Math.abs(sunDelta) <= viewDeg / 2;
 
   // Cardinal ticks every 45° inside the visible tape.
   const cardinals = [0, 45, 90, 135, 180, 225, 270, 315]
     .map((deg) => ({ deg, label: toCardinal(deg), delta: signedDeltaDeg(deg, headingDeg) }))
-    .filter((item) => Math.abs(item.delta) <= VIEW_FOV_DEG * 0.55);
+    .filter((item) => Math.abs(item.delta) <= viewDeg * 0.55);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -140,7 +143,7 @@ export function ScoutCompassOverlay(props: {
 
         {/* Sunrise / Sunset / Golden PM horizon markers */}
         {solar?.sunriseAz != null &&
-        Math.abs(signedDeltaDeg(solar.sunriseAz, headingDeg)) <= VIEW_FOV_DEG / 2 ? (
+        Math.abs(signedDeltaDeg(solar.sunriseAz, headingDeg)) <= viewDeg / 2 ? (
           <SvgText
             x={projectX(solar.sunriseAz)}
             y={horizonY - 8}
@@ -153,7 +156,7 @@ export function ScoutCompassOverlay(props: {
           </SvgText>
         ) : null}
         {solar?.sunsetAz != null &&
-        Math.abs(signedDeltaDeg(solar.sunsetAz, headingDeg)) <= VIEW_FOV_DEG / 2 ? (
+        Math.abs(signedDeltaDeg(solar.sunsetAz, headingDeg)) <= viewDeg / 2 ? (
           <SvgText
             x={projectX(solar.sunsetAz)}
             y={horizonY - 8}
@@ -166,7 +169,7 @@ export function ScoutCompassOverlay(props: {
           </SvgText>
         ) : null}
         {solar?.goldenPmAz != null &&
-        Math.abs(signedDeltaDeg(solar.goldenPmAz, headingDeg)) <= VIEW_FOV_DEG / 2 ? (
+        Math.abs(signedDeltaDeg(solar.goldenPmAz, headingDeg)) <= viewDeg / 2 ? (
           <Circle
             cx={projectX(solar.goldenPmAz)}
             cy={projectY(6)}
@@ -179,7 +182,7 @@ export function ScoutCompassOverlay(props: {
 
         {/* Target camera bearing marker (when launched from a location record) */}
         {targetBearingDeg != null &&
-        Math.abs(signedDeltaDeg(targetBearingDeg, headingDeg)) <= VIEW_FOV_DEG / 2 ? (
+        Math.abs(signedDeltaDeg(targetBearingDeg, headingDeg)) <= viewDeg / 2 ? (
           <>
             <Line
               x1={projectX(targetBearingDeg)}

@@ -51,3 +51,6 @@ apps/mobile/build-store/
 
 # Cloudflare tunnel config backups (infra/cloudflare/tunnel-hostnames.py)
 tunnel-config-*.json
+
+# Copied from packages/shared at build time
+docs-site/public/data/

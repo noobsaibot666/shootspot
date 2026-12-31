@@ -7,6 +7,7 @@ import {
   cropToAspect,
   degToTan,
   frameOnPhone,
+  placeFrame,
   fullFrameEquivalent,
   tanToDeg,
   viewTan,
@@ -61,6 +62,28 @@ describe('frameOnPhone', () => {
     expect(f.zoom).toBe(20);
     expect(f.tooLong).toBe(true);
     expect(f.x).toBeLessThan(1);
+  });
+});
+
+describe('placeFrame', () => {
+  const box = { width: 300, height: 400 };
+  it('turns the frame with the phone', () => {
+    const view = viewTan(FF, 35);
+    const up = placeFrame(view, phone, false, box);
+    expect(up.frame.width).toBeCloseTo(300);
+    expect(up.frame.height).toBeCloseTo(200);
+    const side = placeFrame(view, phone, true, box);
+    expect(side.frame.height).toBeCloseTo(400);
+    expect(side.frame.width).toBeCloseTo(400 / 1.5);
+    // Upright, the phone sees less across, so it has to be zoomed out further.
+    expect(up.zoom).toBeLessThan(side.zoom);
+  });
+  it('shrinks the live image when the lens sees more than the phone', () => {
+    const p = placeFrame(viewTan(FF, 8), phone, true, box, 0.8);
+    expect(p.tooWide).toBe(true);
+    expect(p.live.height).toBeLessThan(400);
+    expect(p.frame.height).toBeCloseTo(400);
+    expect(p.frame.width).toBeLessThanOrEqual(300);
   });
 });
 

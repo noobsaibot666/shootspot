@@ -1,0 +1,175 @@
+import {
+  GENERIC_CAMERA,
+  LENSES,
+  type CameraFormat,
+  type GearCamera,
+  type LensSeries,
+} from '@shootspot/shared/gear';
+import * as Crypto from 'expo-crypto';
+import { useSyncExternalStore } from 'react';
+import { readJson, writeJson } from './json';
+
+/**
+ * Viewfinder settings: kits, the lens in use, frame lines and calibration. Everything stays on
+ * this phone (D-46). Kits hold copies of the sensor size and focal lengths, so a later update of
+ * the camera data never changes a kit the member already planned with.
+ */
+export interface KitCamera {
+  name: string;
+  format: string;
+  w: number;
+  h: number;
+  /** Only the full sensor size is known; a cropped recording mode frames tighter. */
+  assumed?: boolean;
+}
+
+export interface KitLens {
+  id: string;
+  name: string;
+  squeeze: number;
+  /** Primes: every focal length of the set, and the ones packed in this kit. */
+  all?: number[];
+  mm?: number[];
+  zoom?: [number, number];
+}
+
+export interface Kit {
+  id: string;
+  name: string;
+  camera: KitCamera;
+  lenses: KitLens[];
+}
+
+/** An imported .cube; its colour table is a file of its own (looks.ts). */
+export interface SavedLook {
+  id: string;
+  name: string;
+  size: number;
+}
+
+export interface FinderState {
+  kits: Kit[];
+  kitId: string;
+  lensId: string;
+  focal: number;
+  /** Frame line aspect ratio; null = the format's own shape. */
+  ratio: number | null;
+  /** Show what lies outside the frame. */
+  surround: boolean;
+  looks: SavedLook[];
+  /** The look in use; strength 0 to 1. */
+  look: { id: string; strength: number } | null;
+  /** Calibration factor per phone camera id. */
+  calibration: Record<string, number>;
+}
+
+export const cameraOf = (cam: GearCamera, f: CameraFormat): KitCamera => ({
+  name: cam === GENERIC_CAMERA ? f.n : `${cam.b} ${cam.m}`,
+  format: cam === GENERIC_CAMERA ? 'Full sensor' : f.n,
+  w: f.w,
+  h: f.h,
+  ...(f.a ? { assumed: true } : {}),
+});
+
+/** A series as kit entries: one for its primes, one per zoom. */
+export function lensesOf(s: LensSeries): KitLens[] {
+  const name = s.b === 'Generic' ? s.n : `${s.b} ${s.n}`;
+  const squeeze = s.squeeze ?? 1;
+  const out: KitLens[] = [];
+  if (s.mm?.length) out.push({ id: s.id, name, squeeze, all: s.mm, mm: s.mm });
+  for (const z of s.zoom ?? []) {
+    out.push({ id: `${s.id}-${z[0]}-${z[1]}`, name: `${name} ${z[0]}–${z[1]}`, squeeze, zoom: z });
+  }
+  return out;
+}
+
+export function newKit(name: string): Kit {
+  return {
+    id: Crypto.randomUUID(),
+    name,
+    camera: cameraOf(GENERIC_CAMERA, GENERIC_CAMERA.f[1]!),
+    lenses: lensesOf(LENSES[0]!),
+  };
+}
+
+export function activeKit(s: FinderState): Kit {
+  return s.kits.find((k) => k.id === s.kitId) ?? s.kits[0]!;
+}
+
+export function activeLens(s: FinderState): KitLens | undefined {
+  const { lenses } = activeKit(s);
+  return lenses.find((l) => l.id === s.lensId) ?? lenses[0];
+}
+
+/** The focal length this lens can really be set to, nearest to `mm`. */
+export function snapFocal(lens: KitLens | undefined, mm: number): number {
+  if (!lens) return mm;
+  if (lens.zoom) return Math.min(lens.zoom[1], Math.max(lens.zoom[0], mm));
+  return (lens.mm ?? []).reduce(
+    (best, v) => (Math.abs(v - mm) < Math.abs(best - mm) ? v : best),
+    lens.mm?.[0] ?? mm,
+  );
+}
+
+const firstKit = newKit('My kit');
+const DEFAULTS: FinderState = {
+  kits: [firstKit],
+  kitId: firstKit.id,
+  lensId: firstKit.lenses[0]!.id,
+  focal: 35,
+  ratio: null,
+  surround: true,
+  looks: [],
+  look: null,
+  calibration: {},
+};
+
+const FILE = 'finder.json';
+const listeners = new Set<() => void>();
+
+function load(): FinderState {
+  const saved = { ...DEFAULTS, ...readJson<Partial<FinderState>>(FILE) };
+  return saved.kits.length ? saved : DEFAULTS;
+}
+
+let state: FinderState | null = null;
+export const getFinder = (): FinderState => (state ??= load());
+
+/** Writes are delayed a moment: dragging a zoom ring changes the focal length many times. */
+let timer: ReturnType<typeof setTimeout> | null = null;
+export function setFinder(patch: Partial<FinderState>) {
+  const next = { ...getFinder(), ...patch };
+  // The lens and focal length always belong to the active kit.
+  const lens = activeLens(next);
+  next.lensId = lens?.id ?? '';
+  next.focal = snapFocal(lens, next.focal);
+  state = next;
+  listeners.forEach((fn) => fn());
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    try {
+      writeJson(FILE, state);
+    } catch {}
+  }, 250);
+}
+
+export function updateKit(id: string, patch: Partial<Kit>) {
+  const { kits } = getFinder();
+  setFinder({ kits: kits.map((k) => (k.id === id ? { ...k, ...patch } : k)) });
+}
+
+export function useFinder(): FinderState {
+  return useSyncExternalStore((fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, getFinder);
+}
+
+/** "35", "27.5" */
+export const mm = (v: number) => String(Math.round(v * 10) / 10);
+
+/** Reads a typed number; accepts a decimal comma. */
+export function parseNumber(text: string): number | null {
+  const v = Number(text.trim().replace(',', '.'));
+  return text.trim() && Number.isFinite(v) && v > 0 ? v : null;
+}

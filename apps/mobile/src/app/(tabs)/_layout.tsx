@@ -1,6 +1,6 @@
 import { Tabs, router } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -14,18 +14,21 @@ import { Icon, type IconName } from '../../ui/icon';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-/** Tab width and the distance between tab origins (width + pill gap). */
-const TAB_W = 64;
-const STEP = TAB_W + 4;
+/** Four tabs plus the camera button fill narrow phones, so the tab width follows the screen. */
+const TAB_MAX = 64;
+const GAP = 4;
+/** Everything beside the tabs: margins, pill padding and gaps, the camera button and its gap. */
+const BESIDE = 32 + 12 + 3 * GAP + 12 + 64;
 const DROP = 130;
 
 const TABS: Record<string, { label: string; icon: IconName; active: IconName }> = {
   feed: { label: 'Feed', icon: 'feed', active: 'feed.fill' },
   map: { label: 'Map', icon: 'map', active: 'map.fill' },
+  viewfinder: { label: 'Viewfinder', icon: 'viewfinder', active: 'viewfinder.fill' },
   profile: { label: 'Profile', icon: 'profile', active: 'profile.fill' },
 };
 
-/** Feed · Map · Profile in a floating icon pill, plus the round Camera button (D-17). */
+/** Feed · Map · Viewfinder · Profile in a floating pill, plus the round Camera button (D-46). */
 export default function TabsLayout() {
   return (
     <ChromeProvider>
@@ -35,6 +38,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="feed" />
         <Tabs.Screen name="map" />
+        <Tabs.Screen name="viewfinder" />
         <Tabs.Screen name="profile" />
       </Tabs>
     </ChromeProvider>
@@ -48,6 +52,9 @@ export default function TabsLayout() {
  */
 function FloatingBar({ state, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const tabW = Math.min(TAB_MAX, Math.floor((width - BESIDE) / 4));
+  const step = tabW + GAP;
   const { hidden, hiddenLate } = useChrome();
   const routes = state.routes.filter((r) => TABS[r.name]);
   const activeIndex = Math.max(
@@ -55,15 +62,15 @@ function FloatingBar({ state, navigateToTab }: TabBarProps) {
     routes.findIndex((r) => r.key === state.routes[state.index]?.key),
   );
 
-  const slide = useSharedValue(activeIndex * STEP);
+  const slide = useSharedValue(activeIndex * step);
   useEffect(() => {
-    slide.value = withSpring(activeIndex * STEP, {
+    slide.value = withSpring(activeIndex * step, {
       damping: 18,
       stiffness: 220,
       mass: 0.8,
       reduceMotion: ReduceMotion.System,
     });
-  }, [activeIndex, slide]);
+  }, [activeIndex, slide, step]);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: hidden.value * DROP }],
@@ -76,7 +83,10 @@ function FloatingBar({ state, navigateToTab }: TabBarProps) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 12 }]}>
       <Animated.View style={[styles.pill, pillStyle]} accessibilityRole="tablist">
-        <Animated.View pointerEvents="none" style={[styles.indicator, indicatorStyle]} />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.indicator, { width: tabW }, indicatorStyle]}
+        />
         {routes.map((route) => {
           const tab = TABS[route.name]!;
           const focused = state.routes[state.index]?.key === route.key;
@@ -90,7 +100,7 @@ function FloatingBar({ state, navigateToTab }: TabBarProps) {
                 if (!focused) navigateToTab(route.key);
               }}
               scaleTo={0.9}
-              style={styles.tab}
+              style={[styles.tab, { width: tabW }]}
             >
               <Icon name={focused ? tab.active : tab.icon} size={24} color="#FFFFFF" />
             </Tap>
@@ -127,12 +137,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(24,24,24,0.94)',
     borderRadius: 999,
     padding: 6,
-    gap: 4,
+    gap: GAP,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.12)',
   },
   tab: {
-    width: TAB_W,
     height: 52,
     borderRadius: 26,
     alignItems: 'center',
@@ -142,7 +151,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 6,
     top: 6,
-    width: TAB_W,
     height: 52,
     borderRadius: 26,
     backgroundColor: 'rgba(255,255,255,0.16)',
