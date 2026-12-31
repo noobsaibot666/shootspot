@@ -44,15 +44,25 @@ import { LiveLook } from '../../finder/live-look';
 import { deleteLook, importLook, loadLook, lookName } from '../../finder/looks';
 import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
 import { addShot, currentList, shotPhoto, useShots } from '../../finder/shots';
-import { activeKit, activeLens, mm, setFinder, snapFocal, useFinder } from '../../finder/store';
+import {
+  activeKit,
+  activeLens,
+  lensRange,
+  mm,
+  setFinder,
+  snapFocal,
+  useFinder,
+} from '../../finder/store';
 import { haptics } from '../../lib/device';
 import { AlwaysDark, camera as c, font, space, type } from '../../theme/tokens';
-import { Chip, Heading, IconButton, ListRow, Sheet, SheetAction, SheetOption } from '../../ui';
+import { Chip, Heading, ListRow, Sheet, SheetAction, SheetOption } from '../../ui';
 import { Icon } from '../../ui/icon';
 
 const TOP_BAR = 52;
 const READOUT = 34;
 const PANEL_MIN = 206;
+/** The controls around the image have a fixed height; larger system text stops here. */
+const MAX_TEXT = 1.3;
 /** Share of the live image the frame takes when the surroundings are shown. */
 const SURROUND_FILL = 0.84;
 const EV_PER_POINT = 1 / 120;
@@ -280,6 +290,7 @@ function Finder() {
     }
   }
 
+  const ownLook = finder.looks.find((l) => l.id === lookId);
   const confirmDeleteLook = (id: string, name: string) =>
     Alert.alert(`Delete ${name}?`, 'Shots already saved with it keep their look.', [
       { text: 'Cancel', style: 'cancel' },
@@ -306,7 +317,17 @@ function Finder() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + TOP_BAR }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top,
+            height: insets.top + TOP_BAR,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
+        ]}
+      >
         <TopButton icon="close" label="Close viewfinder" onPress={() => router.back()} />
         <Pressable
           accessibilityRole="button"
@@ -314,10 +335,10 @@ function Finder() {
           onPress={() => router.push('/finder/kit')}
           style={styles.camera}
         >
-          <Text numberOfLines={1} style={styles.cameraName}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraName}>
             {kit.camera.name}
           </Text>
-          <Text numberOfLines={1} style={styles.cameraFormat}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraFormat}>
             {kit.camera.format}
           </Text>
         </Pressable>
@@ -382,6 +403,7 @@ function Finder() {
             frame={placed.frame}
             grid={prefs.grid}
             safeAreas={finder.safeAreas}
+            solid={!finder.surround}
           />
         ) : null}
         <Upright orientation={orientation} box={{ width: screenW, height: boxH }}>
@@ -392,11 +414,24 @@ function Finder() {
           ) : null}
           <View style={styles.noteWrap}>
             {note || message ? (
-              <Text accessibilityLiveRegion="polite" style={styles.note}>
+              <Text
+                accessibilityLiveRegion="polite"
+                maxFontSizeMultiplier={MAX_TEXT}
+                style={styles.note}
+              >
                 {message ?? note}
               </Text>
             ) : null}
-            {sideways ? <Text style={[styles.readoutText, styles.note]}>{readout}</Text> : null}
+            {sideways ? (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={MAX_TEXT}
+                style={[styles.readoutText, styles.note]}
+              >
+                {readout}
+              </Text>
+            ) : null}
           </View>
         </Upright>
       </View>
@@ -404,7 +439,12 @@ function Finder() {
       {/* Held sideways, the readout moves onto the image, where it reads upright. */}
       <View style={styles.readout}>
         {sideways ? null : (
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.readoutText}>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_TEXT}
+            adjustsFontSizeToFit
+            style={styles.readoutText}
+          >
             {readout}
           </Text>
         )}
@@ -453,7 +493,7 @@ function Finder() {
                 <Icon name="film" size={22} color={c.controlMuted} />
               )}
             </View>
-            <Text numberOfLines={1} style={styles.sideLabel}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.sideLabel}>
               {list.shotIds.length ? `${list.name} · ${list.shotIds.length}` : list.name}
             </Text>
           </Pressable>
@@ -467,7 +507,9 @@ function Finder() {
               (pressed || busy) && { transform: [{ scale: 0.94 }] },
             ]}
           >
-            <View style={[styles.shutterInner, busy && { opacity: 0.6 }]} />
+            <View
+              style={[styles.shutterInner, (busy || !lens) && { opacity: lens ? 0.6 : 0.25 }]}
+            />
           </Pressable>
           <Pressable
             accessibilityRole="switch"
@@ -487,7 +529,7 @@ function Finder() {
                 style={rotate}
               />
             </View>
-            <Text numberOfLines={1} style={styles.sideLabel}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.sideLabel}>
               {finder.surround ? 'Surround' : 'Frame only'}
             </Text>
           </Pressable>
@@ -501,7 +543,9 @@ function Finder() {
             <SheetOption
               key={l.id}
               label={l.name}
-              value={l.squeeze > 1 ? `${l.squeeze}×` : undefined}
+              value={[l.squeeze > 1 ? `${l.squeeze}×` : null, l.zoom ? null : lensRange(l)]
+                .filter(Boolean)
+                .join('  ')}
               selected={l.id === lens?.id}
               onPress={() => setFinder({ lensId: l.id, focal: snapFocal(l, finder.focal) })}
             />
@@ -513,50 +557,38 @@ function Finder() {
           onPress={() => router.push('/finder/kit')}
         />
       </Sheet>
-      <Sheet visible={sheet === 'frame'} onClose={() => setSheet(null)}>
+      <Sheet clear visible={sheet === 'frame'} onClose={() => setSheet(null)}>
         <SheetTitle>Frame lines</SheetTitle>
-        {FRAME_LINES.map((f) => (
-          <SheetOption
-            key={f.label}
-            label={f.ratio ? f.label : 'Full recording format'}
-            selected={f.ratio === finder.ratio}
-            onPress={() => setFinder({ ratio: f.ratio })}
-          />
-        ))}
+        <View style={[styles.looks, { flexDirection: 'row', flexWrap: 'wrap' }]}>
+          {FRAME_LINES.map((f) => (
+            <Chip
+              key={f.label}
+              label={f.label}
+              selected={f.ratio === finder.ratio}
+              onPress={() => setFinder({ ratio: f.ratio })}
+            />
+          ))}
+        </View>
+        <Text style={styles.disclaimer}>Full shows the whole recording format.</Text>
       </Sheet>
-      <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)}>
+      <Sheet clear visible={sheet === 'look'} onClose={() => setSheet(null)}>
         <SheetTitle>Look</SheetTitle>
-        <ScrollView style={{ maxHeight: screenH * 0.5 }}>
-          <View style={{ paddingHorizontal: space.sm }}>
-            {[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS, ...finder.looks].map((l) => {
-              const own = finder.looks.some((x) => x.id === l.id);
-              return (
-                <View key={l.id ?? 'none'} style={styles.lookRow}>
-                  <View style={{ flex: 1 }}>
-                    <ListRow
-                      label={l.name}
-                      selected={l.id === (lookId ?? null)}
-                      onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
-                    />
-                  </View>
-                  {own ? (
-                    <IconButton
-                      icon="trash"
-                      label={`Delete ${l.name}`}
-                      onPress={() => confirmDeleteLook(l.id!, l.name)}
-                    />
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.looks}
+        >
+          {[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS, ...finder.looks].map((l) => (
+            <Chip
+              key={l.id ?? 'none'}
+              label={l.name}
+              selected={l.id === (lookId ?? null)}
+              onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
+            />
+          ))}
         </ScrollView>
         {finder.look ? (
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel="Strength of the look"
-            style={styles.strength}
-          >
+          <View style={styles.strength}>
             <Text style={styles.strengthLabel}>Strength</Text>
             {[0.25, 0.5, 0.75, 1].map((v) => (
               <Chip
@@ -567,6 +599,13 @@ function Finder() {
               />
             ))}
           </View>
+        ) : null}
+        {ownLook ? (
+          <SheetAction
+            icon="trash"
+            label={`Delete ${ownLook.name}`}
+            onPress={() => confirmDeleteLook(ownLook.id, ownLook.name)}
+          />
         ) : null}
         <SheetAction icon="add" label="Add a .cube file" onPress={() => void addLook()} />
         <Text style={styles.disclaimer}>
@@ -671,7 +710,7 @@ function Selector(props: { label: string; hint: string; shrink?: boolean; onPres
       hitSlop={6}
       style={[styles.selector, props.shrink ? { flexShrink: 1 } : { maxWidth: '34%' }]}
     >
-      <Text numberOfLines={1} style={styles.selectorText}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.selectorText}>
         {props.label}
       </Text>
       <Icon name="down" size={12} color={c.controlMuted} />
@@ -685,16 +724,19 @@ function FrameMask(props: {
   frame: { width: number; height: number };
   grid: boolean;
   safeAreas: boolean;
+  /** Hide what lies outside the frame instead of darkening it. */
+  solid: boolean;
 }) {
   const left = (props.box.width - props.frame.width) / 2;
   const top = (props.box.height - props.frame.height) / 2;
   const { width, height } = props.frame;
+  const mask = [styles.mask, props.solid && { backgroundColor: c.background }];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[styles.mask, { left: 0, right: 0, top: 0, height: top }]} />
-      <View style={[styles.mask, { left: 0, right: 0, bottom: 0, height: top }]} />
-      <View style={[styles.mask, { left: 0, width: left, top, height }]} />
-      <View style={[styles.mask, { right: 0, width: left, top, height }]} />
+      <View style={[mask, { left: 0, right: 0, top: 0, height: top }]} />
+      <View style={[mask, { left: 0, right: 0, bottom: 0, height: top }]} />
+      <View style={[mask, { left: 0, width: left, top, height }]} />
+      <View style={[mask, { right: 0, width: left, top, height }]} />
       <View style={[styles.frame, { left, top, width, height }]} />
       {props.safeAreas
         ? SAFE_AREAS.map((k) => (
@@ -719,7 +761,7 @@ function FrameMask(props: {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
+  topBar: { flexDirection: 'row', alignItems: 'center' },
   topButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   camera: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   cameraName: { color: c.control, fontSize: 15, fontWeight: '600' },
@@ -800,7 +842,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.control },
-  lookRow: { flexDirection: 'row', alignItems: 'center' },
+  looks: { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.sm },
   strength: {
     flexDirection: 'row',
     alignItems: 'center',

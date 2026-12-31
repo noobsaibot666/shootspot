@@ -360,7 +360,8 @@ export function ListRow(props: {
   const role = on != null ? 'switch' : selected != null ? 'radio' : 'button';
   const end =
     on != null ? (
-      <Switch value={on} onValueChange={props.onPress} />
+      // React Native aligns switches to the top of their row on iOS.
+      <Switch value={on} onValueChange={props.onPress} style={{ alignSelf: 'center' }} />
     ) : selected != null ? (
       <View style={{ width: 18 }}>
         {selected ? <Icon name="check" size={18} color={t.ink} /> : null}
@@ -487,7 +488,13 @@ const SHEET_TRAVEL = 480;
 const SHEET_GONE = 100;
 
 /** Bottom sheet with a slide-up animation (capture menu, small choices). */
-export function Sheet(props: { visible: boolean; onClose(): void; children: React.ReactNode }) {
+export function Sheet(props: {
+  visible: boolean;
+  onClose(): void;
+  children: React.ReactNode;
+  /** Leaves the screen behind undimmed, for choices that are judged on the image. */
+  clear?: boolean;
+}) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
@@ -519,7 +526,11 @@ export function Sheet(props: { visible: boolean; onClose(): void; children: Reac
       statusBarTranslucent
     >
       <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }, scrim]}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: props.clear ? 'transparent' : 'rgba(0,0,0,0.5)' },
+          scrim,
+        ]}
       >
         <Pressable
           accessibilityLabel="Close"

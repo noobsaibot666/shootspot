@@ -2,6 +2,7 @@ import { calibrationFactor } from '@shootspot/shared/gear';
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 import { BACK_CAMERA, CameraPermission, FinderCamera } from '../../finder/camera-view';
 import { mainZoom, readPhoneView, type PhoneView } from '../../finder/optics';
@@ -22,6 +23,7 @@ const NO_OUTPUTS: never[] = [];
 
 function Measure() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const focused = useIsFocused();
   const device = useCameraDevice('back', BACK_CAMERA);
@@ -93,7 +95,12 @@ function Measure() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 80 }}
+      contentContainerStyle={{
+        padding: space.lg,
+        paddingRight: space.lg + insets.right,
+        gap: space.lg,
+        paddingBottom: 80,
+      }}
     >
       <Body>
         Hold the phone upright and point it straight at a wall, door or poster you can measure. Two

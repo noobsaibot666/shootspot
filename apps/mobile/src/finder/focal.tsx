@@ -70,7 +70,10 @@ function Primes(props: {
             }}
             style={[styles.prime, on && styles.primeOn]}
           >
-            <Text style={[styles.primeText, on && styles.primeTextOn, props.textStyle]}>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[styles.primeText, on && styles.primeTextOn, props.textStyle]}
+            >
               {mm(v)}
             </Text>
           </Pressable>
@@ -82,8 +85,9 @@ function Primes(props: {
 
 /** Longest ring, and the space beside it on narrow phones. */
 const RING_MAX = 260;
-const RING_BESIDE = 120;
 const KNOB = 56;
+const RING_END = 48;
+const RING_BESIDE = 2 * RING_END + KNOB;
 
 /** Logarithmic, like a zoom lens: the same drag always changes the view by the same factor. */
 function ZoomRing(props: {
@@ -128,16 +132,23 @@ function ZoomRing(props: {
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
     >
-      <Text style={styles.ringEnd}>{mm(wide)}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.ringEnd}>
+        {mm(wide)}
+      </Text>
       <View style={[styles.ring, { width: ring }]}>
         <View style={styles.ringLine} />
         <View style={[styles.knob, { left: at * ring - KNOB / 2 }]}>
-          <Text style={[styles.primeText, styles.primeTextOn, props.textStyle]}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={[styles.primeText, styles.primeTextOn, props.textStyle]}
+          >
             {mm(props.focal)}
           </Text>
         </View>
       </View>
-      <Text style={styles.ringEnd}>{mm(tele)}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.ringEnd}>
+        {mm(tele)}
+      </Text>
     </View>
   );
 }
@@ -161,13 +172,14 @@ const styles = StyleSheet.create({
   primeTextOn: { color: c.control, fontWeight: '700' },
   ringWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 44 },
   ringEnd: {
-    width: 48,
+    width: RING_END,
     textAlign: 'center',
     color: c.controlMuted,
     fontSize: 12,
     fontFamily: font.mono,
   },
-  ring: { height: 44, justifyContent: 'center' },
+  // Half a knob of space, so the knob never covers the numbers at the ends.
+  ring: { marginHorizontal: KNOB / 2, height: 44, justifyContent: 'center' },
   ringLine: { height: StyleSheet.hairlineWidth * 2, backgroundColor: c.controlOff },
   knob: {
     position: 'absolute',

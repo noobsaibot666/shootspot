@@ -38,6 +38,9 @@ async function printImage(shot: Shot): Promise<string> {
   return `data:image/jpeg;base64,${saved.base64}`;
 }
 
+/** 14 mm in points, the same as in the page style below. */
+const MARGIN = 40;
+
 /** A4 shot list: one row per shot, never split across pages. */
 export async function shareShotList(list: ShotList, shots: Shot[]) {
   const rows: string[] = [];
@@ -83,7 +86,13 @@ export async function shareShotList(list: ShotList, shots: Shot[]) {
     <header><h1>${escape(list.name)}</h1><span>${escape(date)} · ${shots.length === 1 ? '1 shot' : `${shots.length} shots`}</span></header>
     ${rows.join('\n')}
   </body></html>`;
-  const printed = await Print.printToFileAsync({ html });
+  const printed = await Print.printToFileAsync({
+    html,
+    // A4 in points. iOS takes the margins from here; Android reads them from @page above.
+    width: 595,
+    height: 842,
+    margins: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: MARGIN },
+  });
   const pdf = new File(Paths.cache, `${fileName(list.name)}.pdf`);
   await new File(printed.uri).move(pdf, { overwrite: true });
   await Sharing.shareAsync(new File(Paths.cache, `${fileName(list.name)}.pdf`).uri, {

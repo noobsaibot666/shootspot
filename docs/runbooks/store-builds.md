@@ -8,6 +8,8 @@ The owner wants every build made locally (2026-10-17). iOS is built on the Mac a
 - `pnpm format:check && pnpm typecheck && pnpm test` pass on the commit you build.
 - The NAS runs images that match the commit, or at least nothing the app needs is missing (check `/ready` and any new routes).
 
+**Before an upload that adds or updates a native module, start the app once in the simulator or on a phone.** Some Expo modules ship precompiled and only fit a matching `expo-modules-core`. `expo-print` 58.0.7 and later need core 58.0.23; the app has 58.0.21, so version 58.0.9 built without errors and crashed at launch (2026-12-31). That is why `expo-print` is pinned to `58.0.6`. Remove the pin when the whole Expo SDK is updated (`npx expo install --fix`), and not on its own.
+
 ## iOS (Mac)
 
 Bundle ID `com.exposeu.shootspot` (D-36), team `RD7UU4Z3D2`.

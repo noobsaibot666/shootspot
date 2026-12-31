@@ -73,6 +73,8 @@ Rules:
 
 ## Log
 
+- 2026-12-31 mac: **2.1.0 viewfinder audited; first native iOS build run in the simulator.** Found and fixed a launch crash: `expo-print` 58.0.9 did not fit the installed Expo core, now pinned to `58.0.6` (see [store-builds.md](../docs/runbooks/store-builds.md)). Run `pnpm install` on Windows. Also fixed: sheets stay dark over the camera, layout for a phone held sideways, one camera session, PDF margins on iOS, compact look and frame-line pickers. Screens checked in light, dark and large text with a stand-in picture instead of the camera. Still open: everything in HANDWORK 4.11 and the Android check above. No upload.
+
 - 2026-12-31 mac: **2.1.0 viewfinder built (phases A to D of [the plan](../docs/v2.1-viewfinder-plan.md)), not yet run on a phone.** Checked without a device: types, tests, iOS and Android JS bundles, look shader against the maths in CanvasKit, Swift and Kotlin module compiled against the SDKs with stubs, PDF layout in Chrome. No store build made. iOS needs `npx expo prebuild` and `pod install` before the next build (new native modules).
 
 - 2026-12-10 mac: **iOS 2.0.0 (23) uploaded to App Store Connect** (`0496fa8`), processing at Apple. Includes `ff803d7`: release builds always use the public API, even if `EXPO_PUBLIC_API_URL` is a LAN address (build 21 shipped with one and showed "You're offline" off the home Wi-Fi). Bundle checked: only `https://shootspot-api.expose-u.com`, Sentry DSN present. Build 22 (uploaded earlier today, before the fix) also uses the public API. Gradle cache files under `modules/publish-activity/android/.gradle/` are now untracked (`**/.gradle/` in `.gitignore`).

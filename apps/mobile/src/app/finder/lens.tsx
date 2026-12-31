@@ -2,6 +2,7 @@ import { LENSES, type LensSeries } from '@shootspot/shared/gear';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchField, matches } from '../../finder/search';
 import {
   activeKit,
@@ -21,6 +22,7 @@ const SQUEEZES = [1, 1.3, 1.33, 1.5, 1.6, 1.8, 2];
 /** Add lens sets to the kit, or a lens of your own. */
 export default function LensPicker() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const kit = activeKit(useFinder());
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<'all' | 'spherical' | 'anamorphic' | 'zoom'>('all');
@@ -70,7 +72,7 @@ export default function LensPicker() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      contentContainerStyle={{ paddingBottom: 60 }}
+      contentContainerStyle={{ paddingBottom: 60, paddingRight: insets.right }}
       data={found}
       extraData={kit}
       keyExtractor={(l) => l.id}

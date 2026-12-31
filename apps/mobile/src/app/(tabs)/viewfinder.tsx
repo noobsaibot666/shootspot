@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShotImage } from '../../finder/shot-image';
 import { addList, useShots } from '../../finder/shots';
-import { activeKit, useFinder } from '../../finder/store';
+import { activeKit, lensRange, useFinder } from '../../finder/store';
 import { radius, space, type, useTheme } from '../../theme/tokens';
 import { Body, Button, Field, Heading, Label, Mono, Row, Tap, Title } from '../../ui';
 import { useChromeScroll } from '../../ui/chrome';
@@ -18,7 +18,9 @@ export default function ViewfinderTab() {
   const onScroll = useChromeScroll();
   const kit = activeKit(useFinder());
   const kitName = kit.name.trim() || 'Unnamed kit';
-  const lenses = kit.lenses.map((l) => l.name).join(', ') || 'No lenses yet';
+  const lenses =
+    kit.lenses.map((l) => (l.zoom ? l.name : `${l.name} ${lensRange(l)}`)).join(', ') ||
+    'No lenses yet';
   const { lists, shots, currentListId } = useShots();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -39,6 +41,7 @@ export default function ViewfinderTab() {
       style={{ flex: 1, backgroundColor: t.canvas }}
       contentContainerStyle={{
         paddingTop: insets.top + space.lg,
+        paddingRight: insets.right,
         paddingBottom: insets.bottom + 120,
         gap: space.xl,
       }}

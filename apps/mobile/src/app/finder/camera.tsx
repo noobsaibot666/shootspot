@@ -2,6 +2,7 @@ import { CAMERAS, GENERIC_CAMERA, type GearCamera } from '@shootspot/shared/gear
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchField, matches } from '../../finder/search';
 import {
   activeKit,
@@ -22,6 +23,7 @@ const inUse = (camera: KitCamera) => CAMERAS.find((cam) => key(cam) === camera.n
 /** Pick a camera, then its recording format; or type a sensor size. */
 export default function CameraPicker() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const kit = activeKit(useFinder());
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(() => key(inUse(kit.camera) ?? GENERIC_CAMERA));
@@ -50,7 +52,7 @@ export default function CameraPicker() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      contentContainerStyle={{ paddingBottom: 60 }}
+      contentContainerStyle={{ paddingBottom: 60, paddingRight: insets.right }}
       data={found}
       extraData={open}
       keyExtractor={key}

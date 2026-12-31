@@ -80,7 +80,12 @@ export function lensesOf(s: LensSeries): KitLens[] {
   const out: KitLens[] = [];
   if (s.mm?.length) out.push({ id: s.id, name, squeeze, all: s.mm, mm: s.mm });
   for (const z of s.zoom ?? []) {
-    out.push({ id: `${s.id}-${z[0]}-${z[1]}`, name: `${name} ${z[0]}–${z[1]}`, squeeze, zoom: z });
+    out.push({
+      id: `${s.id}-${z[0]}-${z[1]}`,
+      name: `${name.replace(/^Zooms$/, 'Zoom')} ${z[0]}–${z[1]}`,
+      squeeze,
+      zoom: z,
+    });
   }
   return out;
 }
@@ -170,6 +175,13 @@ export function useFinder(): FinderState {
 
 /** "35", "27.5" */
 export const mm = (v: number) => String(Math.round(v * 10) / 10);
+
+/** "24–70 mm", or "35 mm" for a single lens. */
+export function lensRange(l: KitLens): string {
+  const [from, to] = l.zoom ?? [l.mm?.[0], l.mm?.at(-1)];
+  if (!from || !to) return '';
+  return from === to ? `${mm(from)} mm` : `${mm(from)}–${mm(to)} mm`;
+}
 
 /** Reads a typed number; accepts a decimal comma. */
 export function parseNumber(text: string): number | null {

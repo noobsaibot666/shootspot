@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shotFacts } from '../../../finder/describe';
 import { shareShot } from '../../../finder/export';
 import { ShotImage } from '../../../finder/shot-image';
@@ -11,6 +12,7 @@ import { Field, ListRow, Row, Sheet, SheetAction } from '../../../ui';
 /** One shot: the frame, what it was planned with, and the member's own title and note. */
 export default function ShotScreen() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useShots();
   const shot = state.shots[id];
@@ -37,7 +39,7 @@ export default function ShotScreen() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      contentContainerStyle={{ paddingBottom: 80, gap: space.lg }}
+      contentContainerStyle={{ paddingBottom: 80, gap: space.lg, paddingRight: insets.right }}
     >
       <Stack.Screen options={{ title: `Shot ${list.shotIds.indexOf(id) + 1}` }} />
       <ShotImage shot={shot} />

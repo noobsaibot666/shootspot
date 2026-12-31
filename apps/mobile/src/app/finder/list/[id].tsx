@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { focalText } from '../../../finder/describe';
 import { shareShotList } from '../../../finder/export';
 import { ShotImage } from '../../../finder/shot-image';
@@ -17,6 +18,7 @@ import { Body, Button, Field, IconButton, Row, Tap } from '../../../ui';
 /** A shot list: numbered shots in shooting order. */
 export default function ShotListScreen() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useShots();
   const list = state.lists.find((l) => l.id === id);
@@ -79,7 +81,12 @@ export default function ShotListScreen() {
       />
       <FlatList
         style={{ backgroundColor: t.canvas }}
-        contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 80 }}
+        contentContainerStyle={{
+          padding: space.lg,
+          paddingRight: space.lg + insets.right,
+          gap: space.lg,
+          paddingBottom: 80,
+        }}
         keyboardShouldPersistTaps="handled"
         data={shots}
         keyExtractor={(s) => s.id}
