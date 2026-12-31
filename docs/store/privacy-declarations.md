@@ -16,7 +16,7 @@
 
 **Not collected:** contacts, browsing history, advertising ID, health, financial data, audio, physical address, phone number.
 
-**Stays on the phone, so not collected:** viewfinder shots, notes, kits and imported looks (2.1.0). They leave the phone only when the member exports them.
+**Stays on the phone, so not collected:** viewfinder shots, notes, kits and imported looks (2.1.0). They leave the app only when the member exports them or as copies in the phone's own photo library ("Save to camera roll", on by default). ShootSpot receives nothing.
 
 **Not used for:** tracking across apps or websites, advertising, selling data, or profiling.
 
@@ -40,4 +40,5 @@
 ## Permission strings (already in app.json)
 
 - **Camera:** "ShootSpot uses the camera to photograph locations you scout and to preview how a lens frames them."
+- **Photos (add only):** "ShootSpot adds the shots you take in the viewfinder to your photo library." The app cannot read the library through this. Android needs no permission.
 - **Location (when in use):** "ShootSpot uses your location to pin the place you photograph and to show locations near you. You can always place the pin manually instead."

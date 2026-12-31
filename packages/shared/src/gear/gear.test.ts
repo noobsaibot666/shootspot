@@ -6,8 +6,10 @@ import {
   calibrationFactor,
   cropToAspect,
   degToTan,
+  characterOf,
   frameOnPhone,
   placeFrame,
+  sceneFocal,
   fullFrameEquivalent,
   tanToDeg,
   viewTan,
@@ -79,11 +81,55 @@ describe('placeFrame', () => {
     expect(up.zoom).toBeLessThan(side.zoom);
   });
   it('shrinks the live image when the lens sees more than the phone', () => {
-    const p = placeFrame(viewTan(FF, 8), phone, true, box, 0.8);
+    const p = placeFrame(viewTan(FF, 8), phone, true, box, { fill: 0.8 });
     expect(p.tooWide).toBe(true);
-    expect(p.live.height).toBeLessThan(400);
-    expect(p.frame.height).toBeCloseTo(400);
+    expect(p.live.height).toBeLessThan(320);
+    expect(p.frame.height).toBeCloseTo(320);
     expect(p.frame.width).toBeLessThanOrEqual(300);
+  });
+  it('fills a wide box and lets the live image reach past it', () => {
+    const wide = { width: 300, height: 700 };
+    const p = placeFrame(viewTan(FF, 35), phone, true, wide);
+    expect(p.frame.width).toBeCloseTo(300);
+    expect(p.frame.height).toBeCloseTo(450);
+    expect(p.live.width).toBeGreaterThan(300);
+    // The share of the photo and the share of the screen describe the same crop.
+    expect(p.frame.height / p.live.height).toBeCloseTo(p.x);
+    expect(p.frame.width / p.live.width).toBeCloseTo(p.y);
+  });
+  it('zooms out to fill the box with the live image, the frame unchanged', () => {
+    const wide = { width: 300, height: 700 };
+    const plain = placeFrame(viewTan(FF, 50), phone, true, wide);
+    const p = placeFrame(viewTan(FF, 50), phone, true, wide, { cover: true });
+    expect(p.frame).toEqual(plain.frame);
+    expect(p.live.width).toBeGreaterThanOrEqual(299.9);
+    expect(p.live.height).toBeGreaterThanOrEqual(699.9);
+    expect(p.frame.height / p.live.height).toBeCloseTo(p.x);
+  });
+  it('keeps the scene still while the frame changes with the lens', () => {
+    const at = (f: number) =>
+      placeFrame(viewTan(FF, f), phone, true, box, { scene: viewTan(FF, sceneFocal(28, f)) });
+    expect(at(35).zoom).toBeCloseTo(at(50).zoom);
+    expect(at(35).live.height).toBeCloseTo(at(50).live.height);
+    expect(at(50).frame.height / at(35).frame.height).toBeCloseTo(35 / 50);
+  });
+  it('steps closer when the frame would get too small, never past the lens', () => {
+    for (const f of [12, 18, 35, 85, 300]) {
+      const s = sceneFocal(12, f);
+      expect(s).toBeLessThanOrEqual(f);
+      expect(s / f).toBeGreaterThanOrEqual(0.45);
+    }
+    expect(sceneFocal(24, 18)).toBe(18);
+  });
+});
+
+describe('characterOf', () => {
+  it('changes nothing for clean, and bends wide lenses more', () => {
+    expect(characterOf('clean', 0.5)).toBe(null);
+    const wide = characterOf('vintage', 0.9)!;
+    const tele = characterOf('vintage', 0.1)!;
+    expect(wide.distort).toBeGreaterThan(tele.distort);
+    expect(characterOf('anamorphic', 0.5)!.streak).toBeGreaterThan(0);
   });
 });
 

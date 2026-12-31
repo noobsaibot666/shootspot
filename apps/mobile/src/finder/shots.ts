@@ -27,6 +27,8 @@ export interface Shot {
   bearingDeg: number | null;
   /** Name of the look the photo was saved with. */
   look?: string;
+  /** Imitated lens character, when not clean. */
+  character?: string;
 }
 
 export interface ShotList {

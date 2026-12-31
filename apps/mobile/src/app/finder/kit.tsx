@@ -129,7 +129,7 @@ export default function KitScreen() {
                 {l.all.map((v) => (
                   <Chip
                     key={v}
-                    label={mm(v)}
+                    label={`${mm(v)} mm`}
                     selected={l.mm!.includes(v)}
                     onPress={() => toggleFocal(l, v)}
                   />

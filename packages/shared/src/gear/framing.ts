@@ -60,31 +60,72 @@ export function frameOnPhone(view: Tan, phone: PhoneOptics, fill = 1): Framing {
 }
 
 export interface PlacedFrame extends Framing {
-  /** Size of the live image on screen, centred in the box. */
+  /** Size of the live image on screen, centred in the box; it may reach past the box. */
   live: { width: number; height: number };
   /** Size of the frame on screen, centred in the box. */
   frame: { width: number; height: number };
 }
 
+/** A live image drawn larger than this times the box would only cost memory. */
+const LIVE_MAX = 2;
+
 /**
  * Lays the frame out on a portrait-locked screen. The recording frame stays level for the person
  * holding the phone: turned sideways, its width runs along the long side of the screen.
- * `box` is the space for the live image, in its own (portrait) shape.
+ *
+ * `scene` is a wider view of the same shape that fills the box instead of the frame. While it
+ * stays the same, the image stands still and only the frame changes size with the lens.
+ * `cover` zooms out a little where the phone can, so the live image fills the whole box.
  */
 export function placeFrame(
   view: Tan,
   phone: PhoneOptics,
   sideways: boolean,
   box: { width: number; height: number },
-  fill = 1,
+  { fill = 1, scene = view, cover }: { fill?: number; scene?: Tan; cover?: boolean } = {},
 ): PlacedFrame {
-  const at1 = sideways ? phone.at1 : { x: phone.at1.y, y: phone.at1.x };
-  const f = frameOnPhone(view, { ...phone, at1 }, fill);
-  const across = sideways ? f.y : f.x;
-  const down = sideways ? f.x : f.y;
-  const scale = 1 / Math.max(1, across, down);
-  const live = { width: box.width * scale, height: box.height * scale };
-  return { ...f, live, frame: { width: live.width * across, height: live.height * down } };
+  const turn = (t: Tan): Tan => (sideways ? { x: t.y, y: t.x } : t);
+  const [at1, outer, inner] = [
+    sideways ? phone.at1 : { x: phone.at1.y, y: phone.at1.x },
+    turn(scene),
+    turn(view),
+  ];
+  const fit = frameOnPhone(scene, { ...phone, at1 }, fill);
+  const { tooLong } = fit;
+  const seen = turn(at1);
+  // Screen points per unit of tangent.
+  let scale = fill * Math.min(box.width / outer.x, box.height / outer.y);
+  const covering = Math.min((seen.x * scale) / box.width, (seen.y * scale) / box.height);
+  const zoom = cover ? Math.max(phone.minZoom, Math.min(fit.zoom, covering)) : fit.zoom;
+  const x = (view.x * zoom) / at1.x;
+  const y = (view.y * zoom) / at1.y;
+  const over = Math.max(
+    (seen.x / zoom) * (scale / box.width),
+    (seen.y / zoom) * (scale / box.height),
+  );
+  if (tooLong && over > LIVE_MAX) scale *= LIVE_MAX / over;
+  return {
+    zoom,
+    x,
+    y,
+    tooWide: x > 1.001 || y > 1.001,
+    tooLong,
+    live: { width: (seen.x / zoom) * scale, height: (seen.y / zoom) * scale },
+    frame: { width: inner.x * scale, height: inner.y * scale },
+  };
+}
+
+/** In a still scene the frame never gets smaller than this share of it. */
+const SCENE_MIN = 0.45;
+
+/**
+ * The focal length whose view stands still while lenses are compared: the widest one, and twice
+ * as long each time the frame would otherwise become too small to judge.
+ */
+export function sceneFocal(widest: number, focal: number): number {
+  let s = Math.min(widest, focal);
+  while (s / focal < SCENE_MIN) s *= 2;
+  return s;
 }
 
 /**

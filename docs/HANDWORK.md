@@ -252,7 +252,11 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
 - [ ] **4.11 Viewfinder field test (2.1.0)** ⏱ 20 min, through TestFlight. Say when you want the build; Claude uploads one only when you ask:
   - [ ] Stand 3 m from a wall or door you can measure. In the viewfinder pick **Full Frame**, **35 mm**, frame lines **Full**, phone sideways. The frame should cover **3.09 m** of the wall across (3% tolerance: 2.99 to 3.18 m). Repeat with 85 mm: **1.27 m** (1.23 to 1.31 m).
   - [ ] If you have a real camera with you, compare the same lens side by side.
-  - [ ] Turn on **Sun compass** and point at something whose direction you know (or the sun), first upright, then sideways. The direction should stay within 15° in both. Also check that notes and the readout read upright when the phone is sideways.
+  - [ ] Turn on **Sun compass** and point at something whose direction you know (or the sun), first upright, then sideways. The direction should stay within 15° in both. Also check that notes read upright when the phone is sideways.
+  - [ ] **Compare / Through lens** (top right, phone sideways): in Compare the scene stands still while the arrows change the frame; in Through lens the frame fills the screen. Is the difference between lenses clear now?
+  - [ ] Tap **Lens** and pick spherical, anamorphic, primes and zooms. Tap **Character** and try Vintage and Anamorphic with a lamp in the picture (Anamorphic draws a blue streak). Say if it is too strong, too weak, or stutters.
+  - [ ] Take a shot: allow photo access, then find it in the camera roll. The character must look the same in the photo as on the screen.
+  - [ ] Turn the phone both ways (left and right): the bar is always at the bottom and nothing hides behind the camera cut-out.
   - [ ] Switch a look on and off a few times and take a shot after each change.
   - [ ] Tap to focus and drag up and down, upright and sideways: the sun marker should follow your finger. Leave the phone framing for a minute or two: it must not lock.
   - [ ] Turn on a look, move around, and say if the image stutters. Take a shot with it.

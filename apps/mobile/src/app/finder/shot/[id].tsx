@@ -1,11 +1,12 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { saveToCameraRoll } from '../../../finder/camera-roll';
 import { shotFacts } from '../../../finder/describe';
 import { shareShot } from '../../../finder/export';
 import { ShotImage } from '../../../finder/shot-image';
-import { deleteShot, moveShot, updateShot, useShots } from '../../../finder/shots';
+import { deleteShot, moveShot, shotPhoto, updateShot, useShots } from '../../../finder/shots';
 import { font, space, type, useTheme } from '../../../theme/tokens';
 import { Field, ListRow, Row, Sheet, SheetAction } from '../../../ui';
 
@@ -32,6 +33,16 @@ export default function ShotScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function copyToCameraRoll() {
+    const result = await saveToCameraRoll(shotPhoto(id).uri);
+    if (result === 'saved') return Alert.alert('Saved to camera roll');
+    if (result === 'failed') return Alert.alert('The photo could not be saved', 'Try again.');
+    Alert.alert('Photo access is off', 'Allow ShootSpot to add photos in Settings.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+    ]);
   }
 
   return (
@@ -78,6 +89,11 @@ export default function ShotScreen() {
         </View>
       </View>
       <View>
+        <ListRow
+          icon="download"
+          label="Save to camera roll"
+          onPress={() => void copyToCameraRoll()}
+        />
         <ListRow
           icon="share"
           label="Export image with lens data"

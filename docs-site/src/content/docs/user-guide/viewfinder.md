@@ -7,7 +7,7 @@ sidebar:
 
 The **Viewfinder** tab shows how a cinema or photo camera would frame what is in front of you, using your phone's own camera. Pick the camera, pick the lenses, and look at the location through them before you bring any equipment.
 
-It previews **framing only**. Depth of field, distortion, flare and light loss depend on the real lens.
+**Framing** follows the real camera and lens data. Lens character (softness, distortion, flares) is a simulation you can turn on. Depth of field and light loss depend on the real lens.
 
 ## Set up a kit
 
@@ -21,15 +21,28 @@ Some cameras say _Full sensor width assumed_. For these, only the sensor size is
 
 ## Frame a shot
 
-- Hold the phone upright or sideways. The frame stays level and turns with you.
-- Swipe sideways to change to the next lens, or tap a focal length. For zooms, drag the ring or pinch.
+- Hold the phone sideways for the largest image, or upright. The controls and the frame turn with you.
+- Tap the arrows beside the focal length, or swipe sideways, to change to the next lens. Tap the number to see every focal length. For zooms you can also pinch.
+- **Compare** keeps the scene still: the frame gets smaller with a longer lens and larger with a wider one, and thin frames show the neighbouring lenses. With long lenses the scene steps closer so the frame stays large enough to judge.
+- **Through lens** fills the screen with what the lens sees.
 - Tap to focus. Drag up or down to change the brightness; the value shows on the image. Tap again to go back to normal.
 - The phone stays awake while the viewfinder is open.
-- **Frame lines** show 2.39, 1.85, 16:9 and other shapes inside the recording format.
-- **Surround**, right of the shutter, shows or hides what lies outside the frame.
-- Under options you can turn on the grid, the safe areas (93% action, 90% title), the level and the sun compass.
+- **Frame** shows 2.39, 1.85, 16:9 and other shapes inside the recording format.
+- Under options you can hide what lies outside the frame (_Show surroundings_) and turn on the grid, the safe areas (93% action, 90% title), the level and the sun compass.
 
 If a lens sees wider than your phone, the frame goes past the edge of the image and a note tells you.
+
+## Lens type and character
+
+Tap **Lens** to choose between spherical and anamorphic lenses, primes and zooms. The list shows the lenses in your kit first. Tapping any other lens puts it on the camera and adds it to your kit.
+
+Tap **Character** to choose how the glass draws:
+
+- **Clean:** a modern lens. The image is not changed.
+- **Vintage:** soft, darker corners, a glow around lights and gentle contrast.
+- **Anamorphic:** bent verticals, soft sides and blue horizontal streaks from bright lights.
+
+You see it live and it is saved in the photo. It is a simulation of a type of lens, not a measurement of the lens in your kit.
 
 ## Calibrate your phone
 
@@ -41,12 +54,14 @@ Choose a built-in look, or add your own 3D `.cube` file with up to 65 points. Us
 
 ## Shots and shot lists
 
-Tap the shutter to save a shot with its camera, lens, focal length, angle of view and direction. The picture left of the shutter opens the list your shots go into. To use another list, open it in the _Viewfinder_ tab and tap _Open viewfinder_ there. Add a title and a note, put the shots in order, and move them between lists.
+Tap the shutter to save a shot with its camera, lens, focal length, angle of view and direction. The small picture beside the controls opens the list your shots go into. To use another list, open it in the _Viewfinder_ tab and tap _Open viewfinder_ there. Add a title and a note, put the shots in order, and move them between lists.
 
 - _Export image with lens data_ makes a picture with a caption.
 - _Shot list as PDF_ makes an A4 document of the whole list.
 
-**Shots stay on your phone.** ShootSpot never uploads them and other members never see them. They leave the phone only when you export them. They stay on the phone when you sign out or delete your account. Deleting the app removes them.
+**Camera roll:** every shot is also saved to your phone's photo library. ShootSpot asks once for permission to add photos; it cannot see the photos you already have. Turn this off under _options → Save to camera roll_. To save an older shot, open it and tap _Save to camera roll_. On Android this needs Android 10 or later.
+
+**ShootSpot never uploads your shots** and other members never see them. They stay in the app when you sign out or delete your account. Deleting the app removes them from the app, but not the copies in your camera roll. If your photo library syncs to a cloud service, those copies sync too.
 
 ## Open it faster
 

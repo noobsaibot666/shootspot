@@ -34,12 +34,14 @@ Rules:
 ## Open requests
 
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
-  - **New native parts:** local module `apps/mobile/modules/camera-optics`, plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
+  - **New native parts:** local modules `apps/mobile/modules/camera-optics` and `apps/mobile/modules/photo-save` (Kotlin written on the Mac, never compiled), plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
   - **Check on Android:**
     - Viewfinder tab → Open viewfinder: no "does not report its angle of view" note (that would mean `CameraOptics.read` returned nothing);
     - a measured wall width is within 3% of the frame, upright and sideways, before calibrating;
-    - lens changes, zoom ring, frame lines, "wider than this phone" with an 8 mm lens;
+    - lens arrows, Compare / Through lens, frame lines, "wider than this phone" with an 8 mm lens;
     - a look on the live image (Skia camera): smooth enough, right orientation and colours, and a saved shot matches it;
+    - Character → Anamorphic with a lamp in view: a horizontal streak, live and in the photo, phone sideways and upright;
+    - a shot also appears in the gallery under Pictures/ShootSpot, without a permission question;
     - import a `.cube`, export a shot image and a PDF.
 
 - 2026-10-22 mac → windows: **Next NAS deploy: API images from `main` or later.** The API now checks mail at startup (it logs `MAIL: SMTP login ok`, or `MAIL: …` with the reason, and sends it to Sentry). Email codes weren't arriving because `MAIL_FROM` was an @me.com address (see HANDWORK, "Email codes not arriving"); the owner is moving it to `no-reply@expose-u.com`.

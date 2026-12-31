@@ -2,6 +2,7 @@ import {
   GENERIC_CAMERA,
   LENSES,
   type CameraFormat,
+  type CharacterId,
   type GearCamera,
   type LensSeries,
 } from '@shootspot/shared/gear';
@@ -61,6 +62,12 @@ export interface FinderState {
   looks: SavedLook[];
   /** The look in use; strength 0 to 1. */
   look: { id: string; strength: number } | null;
+  /** Compare: the scene stands still and the frame shows the lens. Lens: the frame fills it. */
+  mode: 'compare' | 'lens';
+  /** Imitated lens character. */
+  character: CharacterId;
+  /** Also save every shot to the phone's photo library. */
+  cameraRoll: boolean;
   /** Calibration factor per phone camera id. */
   calibration: Record<string, number>;
 }
@@ -139,6 +146,9 @@ const DEFAULTS: FinderState = {
   safeAreas: false,
   looks: [],
   look: null,
+  mode: 'compare',
+  character: 'clean',
+  cameraRoll: true,
   calibration: {},
 };
 
@@ -191,6 +201,24 @@ export function lensRange(l: KitLens): string {
   const [from, to] = l.zoom ?? [l.mm?.[0], l.mm?.at(-1)];
   if (!from || !to) return '';
   return from === to ? `${mm(from)} mm` : `${mm(from)}–${mm(to)} mm`;
+}
+
+/** "Spherical primes", "Anamorphic 2× zoom" */
+export const lensType = (l: KitLens) =>
+  `${l.squeeze > 1 ? `Anamorphic ${l.squeeze}×` : 'Spherical'} ${l.zoom ? 'zoom' : 'primes'}`;
+
+/** Puts a lens on the camera, packing it into the kit if it isn't there yet. */
+export function mountLens(lens: KitLens) {
+  const s = getFinder();
+  const kit = activeKit(s);
+  const has = kit.lenses.some((l) => l.id === lens.id);
+  setFinder({
+    kits: has
+      ? s.kits
+      : s.kits.map((k) => (k.id === kit.id ? { ...k, lenses: [...k.lenses, lens] } : k)),
+    lensId: lens.id,
+    focal: snapFocal(lens, s.focal),
+  });
 }
 
 /** Reads a typed number; accepts a decimal comma. */

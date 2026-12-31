@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchField, matches } from '../../finder/search';
 import {
   activeKit,
+  lensRange,
   lensesOf,
   mm,
   parseNumber,
@@ -103,7 +104,9 @@ export default function LensPicker() {
         return (
           <ListRow
             label={l.name}
-            value={l.squeeze > 1 ? `${l.squeeze}×` : undefined}
+            value={[l.squeeze > 1 ? `${l.squeeze}×` : null, l.zoom ? null : lensRange(l)]
+              .filter(Boolean)
+              .join('  ')}
             mono
             trailing={
               <Icon name={on ? 'done.fill' : 'add'} size={20} color={on ? t.ink : t.muted} />

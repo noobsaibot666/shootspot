@@ -566,7 +566,7 @@ export function Sheet(props: {
             marginBottom: space.sm,
           }}
         />
-        <SheetContext close={close}>{props.children}</SheetContext>
+        <SheetScope close={close}>{props.children}</SheetScope>
       </Animated.View>
     </Modal>
   );
@@ -574,7 +574,8 @@ export function Sheet(props: {
 
 type CloseSheet = (then?: () => void) => void;
 const SheetCtx = createContext<CloseSheet | null>(null);
-function SheetContext({ close, children }: { close: CloseSheet; children: React.ReactNode }) {
+/** Lets sheet rows work in a panel that is not a system sheet. */
+export function SheetScope({ close, children }: { close: CloseSheet; children: React.ReactNode }) {
   return <SheetCtx.Provider value={close}>{children}</SheetCtx.Provider>;
 }
 /** One of several choices in a sheet: applies at once and closes the sheet. */

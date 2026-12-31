@@ -1,10 +1,11 @@
 import {
-  BUILT_IN_LOOKS,
+  CHARACTERS,
   FRAME_LINES,
-  LookError,
+  characterOf,
   cropToAspect,
   fullFrameEquivalent,
   placeFrame,
+  sceneFocal,
   tanToDeg,
   viewTan,
 } from '@shootspot/shared/gear';
@@ -14,12 +15,10 @@ import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   AppState,
   PanResponder,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -31,54 +30,62 @@ import {
   useCameraPermission,
   useOrientation,
   usePhotoOutput,
-  type CameraOrientation,
   type CameraRef,
 } from 'react-native-vision-camera';
-import { FocusSquare, Grid, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
+import { FocusSquare, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
 import { iconRotation, isSideways } from '../../capture/crop';
 import { toFileUri } from '../../capture/process';
 import { ScoutCompassOverlay } from '../../capture/scout-compass';
 import { useFieldSensors } from '../../capture/sensors';
 import { BACK_CAMERA, CameraPermission, FinderCamera } from '../../finder/camera-view';
+import { saveToCameraRoll } from '../../finder/camera-roll';
 import { cropToFrame } from '../../finder/capture';
-import { FocalStrip } from '../../finder/focal';
 import { LiveLook } from '../../finder/live-look';
-import { deleteLook, importLook, loadLook, lookName } from '../../finder/looks';
+import { loadLook, lookName } from '../../finder/looks';
 import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
+import { Panel, type PanelName } from '../../finder/panels';
+import {
+  FrameMask,
+  MAX_TEXT,
+  ModeSwitch,
+  RoundButton,
+  Setting,
+  Stepper,
+  Upright,
+  uprightSize,
+} from '../../finder/parts';
 import { endSession, sessionRunning, syncSession } from '../../finder/session';
 import { addShot, currentList, getShots, shotPhoto, useShots } from '../../finder/shots';
 import {
   activeKit,
   activeLens,
-  lensRange,
+  lensType,
   mm,
   setFinder,
-  snapFocal,
   stepFocal,
   useFinder,
 } from '../../finder/store';
 import { haptics } from '../../lib/device';
-import { AlwaysDark, camera as c, font, space, type } from '../../theme/tokens';
-import { Chip, Heading, ListRow, Sheet, SheetAction, SheetOption } from '../../ui';
+import { AlwaysDark, camera as c, font } from '../../theme/tokens';
 import { Icon } from '../../ui/icon';
 
 const TOP_BAR = 52;
-const READOUT = 34;
-const PANEL_MIN = 206;
-/** The controls around the image have a fixed height; larger system text stops here. */
-const MAX_TEXT = 1.3;
-/** Share of the live image the frame takes when the surroundings are shown. */
-const SURROUND_FILL = 0.84;
+/** Height of the controls: one bar when held sideways, a panel when held upright. */
+const BAR = 80;
+/** On short screens the settings get a row of their own, so their values stay readable. */
+const BAR_TWO_ROWS = 126;
+const SHORT = 700;
+const PANEL = 272;
+/** Compared with others, even the widest lens leaves a strip of the scene around its frame. */
+const COMPARE_FILL = 0.92;
 const EV_PER_POINT = 1 / 120;
 /** The camera returns to continuous focus by itself after 5 s; the square goes with it. */
 const FOCUS_SHOWN = 5000;
-/** Action and title safe areas, as a share of the frame (SMPTE ST 2046-1). */
-const SAFE_AREAS = [0.93, 0.9];
 
 /**
  * Director's viewfinder (2.1): shows how the chosen camera and lens frame what the phone sees.
- * It previews framing only, not depth of field, distortion or flare. The screen stays portrait
- * and the frame stays level: turn the phone and the frame turns with it.
+ * Made to be held sideways: a large image and one bar of controls. The screen itself stays
+ * portrait, so everything but the live image sits in a layer that turns with the phone (D-48).
  */
 export default function LiveFinder() {
   const { hasPermission } = useCameraPermission();
@@ -111,7 +118,7 @@ function Finder() {
   const outputs = useMemo(() => [photoOutput], [photoOutput]);
   const orientation = useOrientation('device');
   const cameraRef = useRef<CameraRef>(null);
-  const [prefs, setPrefs] = useCameraPrefs();
+  const [prefs] = useCameraPrefs();
   const sensors = useFieldSensors(focused);
   const finder = useFinder();
   const shots = useShots();
@@ -122,7 +129,7 @@ function Finder() {
   const [busy, setBusy] = useState(false);
   const blink = useRef(new Animated.Value(0)).current;
   const [message, setMessage] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'frame' | 'lens' | 'look' | 'options' | null>(null);
+  const [sheet, setSheet] = useState<PanelName | null>(null);
 
   const factor = device ? finder.calibration[device.id] : undefined;
   const onStarted = useCallback(() => {
@@ -146,7 +153,10 @@ function Finder() {
     return () => clearTimeout(id);
   }, [focus, exposure]);
   // After a lens change or a turn the square would mark a different spot.
-  useEffect(() => setFocus(null), [finder.focal, finder.surround, finder.ratio, orientation]);
+  useEffect(
+    () => setFocus(null),
+    [finder.focal, finder.surround, finder.ratio, finder.mode, orientation],
+  );
 
   const lookId = finder.look?.id;
   const table = useMemo(() => (lookId ? loadLook(lookId) : null), [lookId]);
@@ -160,24 +170,81 @@ function Finder() {
   const [liveLookFailed, setLiveLookFailed] = useState(false);
   const onLookFailed = useCallback(() => {
     setLiveLookFailed(true);
-    setMessage('The live look does not work on this phone. Saved shots still get it.');
+    setMessage('The live effect does not work on this phone. Saved shots still get it.');
   }, []);
 
   const kit = activeKit(finder);
   const lens = activeLens(finder);
   const sideways = isSideways(orientation);
-  const rotate = { transform: [{ rotate: `${iconRotation(orientation)}deg` }] };
-
   const view = cropToAspect(viewTan(kit.camera, finder.focal, lens?.squeeze), finder.ratio);
   const aspect = view.x / view.y;
-  const room = screenH - insets.top - TOP_BAR - READOUT - PANEL_MIN - insets.bottom;
-  const imageAspect = phone ? phone.at1.x / phone.at1.y : 4 / 3;
-  const boxH = Math.round(Math.max(200, Math.min(screenW * imageAspect, room)));
-  const box = { width: Math.round(boxH / imageAspect), height: boxH };
+  const across = Math.round(view.x * 20) / 20;
+  const character = useMemo(
+    () => characterOf(finder.character, across),
+    [finder.character, across],
+  );
+
+  // The free edges as the person holding the phone sees them; cut-outs can be on any side.
+  const edge =
+    orientation === 'left'
+      ? { left: insets.top, right: insets.bottom, top: insets.right, bottom: insets.left }
+      : { left: insets.bottom, right: insets.top, top: insets.left, bottom: insets.right };
+  const twoRows = screenH - insets.top - insets.bottom < SHORT;
+  const bar = (twoRows ? BAR_TWO_ROWS : BAR) + edge.bottom;
+  // The bar lies at the holder's bottom edge, which is a side of the portrait screen.
+  const stage = sideways
+    ? {
+        left: orientation === 'left' ? bar : 0,
+        top: insets.top,
+        width: screenW - bar,
+        height: screenH - insets.top - insets.bottom,
+      }
+    : {
+        left: 0,
+        top: insets.top + TOP_BAR,
+        width: screenW,
+        height: Math.max(200, screenH - insets.top - TOP_BAR - PANEL - insets.bottom),
+      };
+
+  const compare = finder.mode === 'compare' && !!lens;
+  // Compare: a scene that stands still, never wider than the phone can show.
+  const base = (() => {
+    if (!compare || !phone) return finder.focal;
+    const seen = sideways ? phone.at1 : { x: phone.at1.y, y: phone.at1.x };
+    const phoneWidest = finder.focal * phone.minZoom * Math.max(view.x / seen.x, view.y / seen.y);
+    return sceneFocal(Math.max(lens.zoom?.[0] ?? lens.mm?.[0] ?? 0, phoneWidest), finder.focal);
+  })();
   const placed = phone
-    ? placeFrame(view, phone, sideways, box, finder.surround ? SURROUND_FILL : 1)
+    ? placeFrame(view, phone, sideways, stage, {
+        fill: compare ? COMPARE_FILL : 1,
+        scene: { x: (view.x * finder.focal) / base, y: (view.y * finder.focal) / base },
+        cover: finder.surround,
+      })
     : null;
-  const live = placed?.live ?? box;
+  const live = placed?.live ?? stage;
+  const upright = uprightSize(orientation, stage);
+  const frame = placed ? uprightSize(orientation, placed.frame) : null;
+  const wider = lens ? stepFocal(lens, finder.focal, -1) : finder.focal;
+  const longer = lens ? stepFocal(lens, finder.focal, 1) : finder.focal;
+  // A zoom has no neighbours; its two ends show the range instead.
+  const others =
+    compare && frame && finder.surround
+      ? (lens.zoom ?? [wider, longer])
+          .filter((f) => f !== finder.focal)
+          .map((f) => ({
+            focal: f,
+            frame: {
+              width: (frame.width * finder.focal) / f,
+              height: (frame.height * finder.focal) / f,
+            },
+          }))
+          .filter(
+            (o) =>
+              o.frame.width <= upright.width &&
+              o.frame.height <= upright.height &&
+              o.frame.width > 90,
+          )
+      : [];
 
   const evMin = device?.supportsExposureBias ? device.minExposureBias : 0;
   const evMax = device?.supportsExposureBias ? device.maxExposureBias : 0;
@@ -295,11 +362,11 @@ function Finder() {
       );
       const photo = await cropToFrame(toFileUri(file.filePath), placed, aspect);
       let uri = photo.uri;
-      if (table) {
-        const { applyLook } = require('../../finder/skia') as typeof import('../../finder/skia');
-        uri = await applyLook(uri, table, strength);
+      if (table || character) {
+        const { develop } = require('../../finder/skia') as typeof import('../../finder/skia');
+        uri = await develop(uri, table ? { table, strength } : null, character, photo.cover);
       }
-      await addShot(
+      const shot = await addShot(
         {
           takenAt: new Date().toISOString(),
           title: '',
@@ -315,10 +382,12 @@ function Finder() {
           vDeg: tanToDeg(view.y),
           bearingDeg: bearing == null ? null : Math.round(bearing) % 360,
           ...(table && lookId ? { look: lookName(lookId) } : {}),
+          ...(character ? { character: characterName } : {}),
         },
         uri,
       );
       if (mounted.current) sessionRef.current();
+      if (finder.cameraRoll) void copyToCameraRoll(shotPhoto(shot.id).uri);
     } catch {
       setMessage('Could not save the shot. Try again.');
     } finally {
@@ -326,33 +395,25 @@ function Finder() {
     }
   }
 
-  async function addLook() {
-    try {
-      const look = await importLook();
-      if (look) setFinder({ look: { id: look.id, strength: 1 } });
-    } catch (e) {
-      Alert.alert(
-        'This look could not be added',
-        e instanceof LookError ? e.message : 'The file could not be read.',
+  /** The shot is already safe in the app; this copy may fail without losing anything. */
+  async function copyToCameraRoll(uri: string) {
+    const result = await saveToCameraRoll(uri);
+    if (result === 'denied') {
+      // Asking again after every shot would only be in the way.
+      setFinder({ cameraRoll: false });
+      setMessage('Shot saved in the app only. Allow photo access in Settings to save copies.');
+    } else {
+      setMessage(
+        result === 'saved' ? 'Saved to camera roll' : 'Shot saved in the app, not the camera roll.',
       );
     }
   }
 
-  const ownLook = finder.looks.find((l) => l.id === lookId);
-  const confirmDeleteLook = (id: string, name: string) =>
-    Alert.alert(`Delete ${name}?`, 'Shots already saved with it keep their look.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteLook(id) },
-    ]);
-
   const list = currentList(shots);
   const lastId = list.shotIds[list.shotIds.length - 1];
   const frameLabel = FRAME_LINES.find((f) => f.ratio === finder.ratio)?.label ?? 'Full';
-  const readout = [
-    `${mm(finder.focal)} mm${lens && lens.squeeze > 1 ? ` ${lens.squeeze}×` : ''}`,
-    `${tanToDeg(view.x).toFixed(1)}° × ${tanToDeg(view.y).toFixed(1)}°`,
-    `${Math.round(fullFrameEquivalent(view))} mm FF`,
-  ].join('  ·  ');
+  const characterName = CHARACTERS.find((x) => x.id === finder.character)?.name ?? 'Clean';
+  const angle = `${tanToDeg(view.x).toFixed(1)}° × ${tanToDeg(view.y).toFixed(1)}°`;
   const ev = Math.round(exposure * 10) / 10;
   const note = placed?.tooWide
     ? 'Wider than this phone sees. The frame goes past the image.'
@@ -364,39 +425,129 @@ function Finder() {
           ? 'Digital zoom: the image looks softer here than through the real lens.'
           : null;
 
+  const openLens = () => (lens ? setSheet('lens') : router.push('/finder/kit'));
+  const settings = {
+    camera: (
+      <Setting
+        name="Camera"
+        value={kit.camera.name}
+        grow={1.4}
+        onPress={() => router.push('/finder/kit')}
+      />
+    ),
+    lens: (
+      <Setting
+        name={lens ? `Lens · ${lensType(lens)}` : 'Lens'}
+        value={lens?.name ?? 'Add a lens'}
+        grow={1.7}
+        onPress={openLens}
+      />
+    ),
+    character: (
+      <Setting
+        name="Character"
+        value={characterName}
+        grow={1.2}
+        onPress={() => setSheet('character')}
+      />
+    ),
+    look: (
+      <Setting
+        name="Look"
+        value={lookId ? lookName(lookId) : 'None'}
+        onPress={() => setSheet('look')}
+      />
+    ),
+    frame: <Setting name="Frame" value={frameLabel} grow={0.8} onPress={() => setSheet('frame')} />,
+  };
+  const stepper = (
+    <Stepper
+      focal={finder.focal}
+      detail={sideways ? angle : `${angle} · ${Math.round(fullFrameEquivalent(view))} mm FF`}
+      wide={!sideways}
+      atStart={wider === finder.focal}
+      atEnd={longer === finder.focal}
+      onStep={step}
+      onPress={openLens}
+    />
+  );
+  const modeSwitch = <ModeSwitch mode={finder.mode} onChange={(mode) => setFinder({ mode })} />;
+  const closeButton = (
+    <RoundButton icon="close" label="Close viewfinder" onPress={() => router.back()} />
+  );
+  const optionsButton = (
+    <RoundButton icon="filters" label="Viewfinder options" onPress={() => setSheet('options')} />
+  );
+  const thumb = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Shots in ${list.name}: ${list.shotIds.length}`}
+      onPress={() => router.push(`/finder/list/${list.id}`)}
+      style={styles.thumb}
+    >
+      {lastId ? (
+        <Image
+          source={{ uri: shotPhoto(lastId).uri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+      ) : (
+        <Icon name="film" size={22} color={c.controlMuted} />
+      )}
+      {list.shotIds.length ? (
+        <Text allowFontScaling={false} style={styles.count}>
+          {list.shotIds.length}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+  const shutterSize = sideways ? 62 : 74;
+  const shutter = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Save this shot"
+      disabled={busy || !placed || !lens}
+      onPress={() => void shoot()}
+      style={({ pressed }) => [
+        styles.shutter,
+        { width: shutterSize, height: shutterSize },
+        (pressed || busy) && { transform: [{ scale: 0.94 }] },
+      ]}
+    >
+      <View style={[styles.shutterInner, (busy || !lens) && { opacity: lens ? 0.6 : 0.25 }]} />
+    </Pressable>
+  );
+  const barSettings = (
+    <View style={[styles.settings, twoRows ? { height: 48 } : { flex: 1 }]}>
+      {settings.lens}
+      {settings.character}
+      {settings.look}
+      {settings.frame}
+    </View>
+  );
+  const panel = (
+    <Panel
+      name={sheet}
+      onClose={() => setSheet(null)}
+      sideways={sideways}
+      edge={edge}
+      maxHeight={screenH * 0.55}
+      factor={factor}
+    />
+  );
+  // The compass covers the part of the live image that is on screen.
+  const shown = {
+    width: Math.min(live.width, stage.width),
+    height: Math.min(live.height, stage.height),
+  };
+  const shownShare = sideways ? shown.height / live.height : shown.width / live.width;
+
   return (
     <View style={styles.root}>
-      <View
-        style={[
-          styles.topBar,
-          {
-            paddingTop: insets.top,
-            height: insets.top + TOP_BAR,
-            paddingLeft: 12 + insets.left,
-            paddingRight: 12 + insets.right,
-          },
-        ]}
-      >
-        <TopButton icon="close" label="Close viewfinder" onPress={() => router.back()} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Kit ${kit.name}: ${kit.camera.name}, ${kit.camera.format}. Change camera or lenses`}
-          onPress={() => router.push('/finder/kit')}
-          style={styles.camera}
-        >
-          <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraName}>
-            {kit.camera.name}
-          </Text>
-          <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraFormat}>
-            {kit.camera.format}
-          </Text>
-        </Pressable>
-        <TopButton icon="filters" label="Viewfinder options" onPress={() => setSheet('options')} />
-      </View>
-
-      <View style={[styles.stage, { height: boxH }]}>
-        <View style={live}>
-          {device && table && !liveLookFailed ? (
+      {sideways ? <StatusBar hidden /> : null}
+      <View style={[styles.stage, stage]}>
+        <View style={{ width: live.width, height: live.height }}>
+          {device && (table || character) && !liveLookFailed ? (
             <LiveLook
               cameraRef={cameraRef}
               device={device}
@@ -406,6 +557,9 @@ function Finder() {
               exposure={exposure}
               table={table}
               strength={strength}
+              character={character}
+              frame={placed ?? FULL}
+              sideways={sideways}
               onStarted={onStarted}
               onError={onError}
               onFailed={onLookFailed}
@@ -424,17 +578,6 @@ function Finder() {
           ) : (
             <Text style={styles.none}>No camera found on this device.</Text>
           )}
-          {prefs.compass && phone ? (
-            <Upright orientation={orientation} box={live}>
-              <ScoutCompassOverlay
-                preview={{ x: 0, y: 0, ...uprightSize(orientation, live) }}
-                fix={sensors.fix}
-                headingDeg={sensors.headingDeg}
-                headingAccuracy={sensors.headingAccuracy}
-                viewDeg={tanToDeg((sideways ? phone.at1.x : phone.at1.y) / (placed?.zoom ?? 1))}
-              />
-            </Upright>
-          ) : null}
           <Animated.View
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: blink }]}
@@ -446,27 +589,34 @@ function Finder() {
             accessibilityLabel="Viewfinder. Tap to focus, swipe sideways to change lens, drag up or down for brightness."
           />
         </View>
-        {placed ? (
-          <FrameMask
-            box={{ width: screenW, height: boxH }}
-            frame={placed.frame}
-            grid={prefs.grid}
-            safeAreas={finder.safeAreas}
-            solid={!finder.surround}
-          />
+        {prefs.compass && phone ? (
+          <Upright orientation={orientation} box={stage}>
+            <View style={styles.center}>
+              <View style={uprightSize(orientation, shown)}>
+                <ScoutCompassOverlay
+                  preview={{ x: 0, y: 0, ...uprightSize(orientation, shown) }}
+                  fix={sensors.fix}
+                  headingDeg={sensors.headingDeg}
+                  headingAccuracy={sensors.headingAccuracy}
+                  viewDeg={tanToDeg(
+                    ((sideways ? phone.at1.x : phone.at1.y) * shownShare) / (placed?.zoom ?? 1),
+                  )}
+                />
+              </View>
+            </View>
+          </Upright>
         ) : null}
-        {focus ? (
-          // Over the mask, which would dim it; the tap was measured inside the live image.
-          <FocusSquare
-            at={{
-              x: focus.x + (screenW - live.width) / 2,
-              y: focus.y + (boxH - live.height) / 2,
-            }}
-            exposure={exposure}
-            turn={iconRotation(orientation)}
-          />
-        ) : null}
-        <Upright orientation={orientation} box={{ width: screenW, height: boxH }}>
+        <Upright orientation={orientation} box={stage}>
+          {frame ? (
+            <FrameMask
+              box={upright}
+              frame={frame}
+              others={others}
+              grid={prefs.grid}
+              safeAreas={finder.safeAreas}
+              solid={!finder.surround}
+            />
+          ) : null}
           {prefs.level ? (
             <View style={styles.level}>
               <Level />
@@ -477,7 +627,7 @@ function Finder() {
               <Text
                 accessibilityLabel={`Brightness ${ev.toFixed(1)}. Tap the image to reset`}
                 maxFontSizeMultiplier={MAX_TEXT}
-                style={[styles.readoutText, styles.note]}
+                style={[styles.mono, styles.note]}
               >
                 {`${ev > 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)} EV`}
               </Text>
@@ -491,361 +641,132 @@ function Finder() {
                 {message ?? note}
               </Text>
             ) : null}
-            {sideways ? (
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={MAX_TEXT}
-                style={[styles.readoutText, styles.note]}
-              >
-                {readout}
-              </Text>
-            ) : null}
           </View>
         </Upright>
+        {focus ? (
+          // Over the mask, which would dim it; the tap was measured inside the live image.
+          <FocusSquare
+            at={{
+              x: focus.x + (stage.width - live.width) / 2,
+              y: focus.y + (stage.height - live.height) / 2,
+            }}
+            exposure={exposure}
+            turn={iconRotation(orientation)}
+          />
+        ) : null}
       </View>
 
-      {/* Held sideways, the readout moves onto the image, where it reads upright. */}
-      <View style={styles.readout}>
-        {sideways ? null : (
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={MAX_TEXT}
-            adjustsFontSizeToFit
-            style={styles.readoutText}
-          >
-            {readout}
-          </Text>
-        )}
-      </View>
-
-      <View style={[panelStyle, { paddingBottom: insets.bottom + 8 }]}>
-        <View style={styles.selectors}>
-          <Selector
-            label={lens?.name ?? 'Add a lens'}
-            hint="Lens"
-            shrink
-            onPress={() => (lens ? setSheet('lens') : router.push('/finder/kit'))}
-          />
-          <Selector
-            label={lookId ? lookName(lookId) : 'No look'}
-            hint="Look"
-            onPress={() => setSheet('look')}
-          />
-          <Selector label={frameLabel} hint="Frame lines" onPress={() => setSheet('frame')} />
-        </View>
-        {lens ? (
-          <FocalStrip
-            lens={lens}
-            focal={finder.focal}
-            onChange={(focal) => setFinder({ focal })}
-            textStyle={rotate}
-          />
-        ) : (
-          <View style={{ height: 44 }} />
-        )}
-        <View style={styles.mainRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Shots in ${list.name}: ${list.shotIds.length}`}
-            onPress={() => router.push(`/finder/list/${list.id}`)}
-            style={styles.side}
-          >
-            <View style={[styles.thumb, rotate]}>
-              {lastId ? (
-                <Image
-                  source={{ uri: shotPhoto(lastId).uri }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
-                />
-              ) : (
-                <Icon name="film" size={22} color={c.controlMuted} />
-              )}
-            </View>
-            <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.sideLabel}>
-              {list.shotIds.length ? `${list.name} · ${list.shotIds.length}` : list.name}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Save this shot"
-            disabled={busy || !placed || !lens}
-            onPress={() => void shoot()}
-            style={({ pressed }) => [
-              styles.shutter,
-              (pressed || busy) && { transform: [{ scale: 0.94 }] },
+      {sideways ? (
+        <Upright touch orientation={orientation} box={{ width: screenW, height: screenH }}>
+          <View
+            pointerEvents="box-none"
+            style={[
+              styles.corners,
+              { top: edge.top + 10, left: edge.left + 10, right: edge.right + 10 },
             ]}
           >
-            <View
-              style={[styles.shutterInner, (busy || !lens) && { opacity: lens ? 0.6 : 0.25 }]}
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel="Show surroundings"
-            accessibilityState={{ checked: finder.surround }}
-            onPress={() => {
-              haptics.selection();
-              setFinder({ surround: !finder.surround });
-            }}
-            style={styles.side}
-          >
-            <View style={styles.thumbSpacer}>
-              <Icon
-                name="viewfinder"
-                size={24}
-                color={finder.surround ? c.control : c.controlOff}
-                style={rotate}
-              />
+            <View style={[styles.cluster, { flexShrink: 1 }]}>
+              {closeButton}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Camera: ${kit.camera.name}, ${kit.camera.format}`}
+                onPress={() => router.push('/finder/kit')}
+                style={({ pressed }) => [styles.camera, pressed && { opacity: 0.6 }]}
+              >
+                <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraName}>
+                  {kit.camera.name}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MAX_TEXT}
+                  style={styles.cameraFormat}
+                >
+                  {kit.camera.format}
+                </Text>
+              </Pressable>
             </View>
-            <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.sideLabel}>
-              {finder.surround ? 'Surround' : 'Frame only'}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <Sheet visible={sheet === 'lens'} onClose={() => setSheet(null)}>
-        <SheetTitle>Lens</SheetTitle>
-        <ScrollView style={{ maxHeight: screenH * 0.5 }}>
-          {kit.lenses.map((l) => (
-            <SheetOption
-              key={l.id}
-              label={l.name}
-              value={[l.squeeze > 1 ? `${l.squeeze}×` : null, l.zoom ? null : lensRange(l)]
-                .filter(Boolean)
-                .join('  ')}
-              selected={l.id === lens?.id}
-              onPress={() => setFinder({ lensId: l.id, focal: snapFocal(l, finder.focal) })}
-            />
-          ))}
-        </ScrollView>
-        <SheetAction
-          icon="add"
-          label="Add or change lenses"
-          onPress={() => router.push('/finder/kit')}
-        />
-      </Sheet>
-      <Sheet clear visible={sheet === 'frame'} onClose={() => setSheet(null)}>
-        <SheetTitle>Frame lines</SheetTitle>
-        <View style={[styles.looks, { flexDirection: 'row', flexWrap: 'wrap' }]}>
-          {FRAME_LINES.map((f) => (
-            <Chip
-              key={f.label}
-              label={f.label}
-              selected={f.ratio === finder.ratio}
-              onPress={() => setFinder({ ratio: f.ratio })}
-            />
-          ))}
-        </View>
-        <Text style={styles.disclaimer}>Full shows the whole recording format.</Text>
-      </Sheet>
-      <Sheet clear visible={sheet === 'look'} onClose={() => setSheet(null)}>
-        <SheetTitle>Look</SheetTitle>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.looks}
-        >
-          {/* Own looks first: at the end of the row they would start out of sight. */}
-          {[{ id: null, name: 'No look' }, ...finder.looks, ...BUILT_IN_LOOKS].map((l) => (
-            <Chip
-              key={l.id ?? 'none'}
-              label={l.name}
-              selected={l.id === (lookId ?? null)}
-              onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
-            />
-          ))}
-        </ScrollView>
-        {finder.look ? (
-          <View style={styles.strength}>
-            <Text style={styles.strengthLabel}>Strength</Text>
-            {[0.25, 0.5, 0.75, 1].map((v) => (
-              <Chip
-                key={v}
-                label={`${v * 100}%`}
-                selected={strength === v}
-                onPress={() => setFinder({ look: { id: finder.look!.id, strength: v } })}
-              />
-            ))}
+            <View style={styles.cluster}>
+              {modeSwitch}
+              {optionsButton}
+            </View>
           </View>
-        ) : null}
-        {ownLook ? (
-          <SheetAction
-            icon="trash"
-            label={`Delete ${ownLook.name}`}
-            onPress={() => confirmDeleteLook(ownLook.id, ownLook.name)}
-          />
-        ) : null}
-        <SheetAction icon="add" label="Add a .cube file" onPress={() => void addLook()} />
-        <Text style={styles.disclaimer}>
-          Use looks made for normal (Rec.709) video. Tables made for log footage look too strong
-          here.
-        </Text>
-      </Sheet>
-      <Sheet visible={sheet === 'options'} onClose={() => setSheet(null)}>
-        <SheetTitle>Viewfinder options</SheetTitle>
-        <View style={{ paddingHorizontal: space.sm }}>
-          <ListRow label="Grid" on={prefs.grid} onPress={() => setPrefs({ grid: !prefs.grid })} />
-          <ListRow
-            label="Safe areas"
-            on={finder.safeAreas}
-            onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
-          />
-          <ListRow
-            label="Level"
-            on={prefs.level}
-            onPress={() => setPrefs({ level: !prefs.level })}
-          />
-          <ListRow
-            label="Sun compass"
-            on={prefs.compass}
-            onPress={() => setPrefs({ compass: !prefs.compass })}
-          />
-        </View>
-        <SheetAction
-          icon="ruler"
-          label="Calibrate this phone"
-          value={factor ? 'Calibrated' : undefined}
-          onPress={() => router.push('/finder/calibrate')}
-        />
-        <Text style={styles.disclaimer}>
-          Previews framing only. Depth of field, distortion and flare depend on the real lens.
-        </Text>
-      </Sheet>
+          <View
+            style={[
+              styles.bar,
+              {
+                height: bar,
+                paddingLeft: Math.max(16, edge.left),
+                paddingRight: Math.max(16, edge.right),
+                paddingBottom: edge.bottom,
+              },
+            ]}
+          >
+            {twoRows ? barSettings : null}
+            <View style={styles.barRow}>
+              {thumb}
+              {twoRows ? null : barSettings}
+              {stepper}
+              {shutter}
+            </View>
+          </View>
+          {panel}
+        </Upright>
+      ) : (
+        <>
+          <View
+            style={[
+              styles.topBar,
+              { top: insets.top, paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right },
+            ]}
+          >
+            {closeButton}
+            {modeSwitch}
+            {optionsButton}
+          </View>
+          <View
+            style={[
+              panelStyle,
+              styles.panel,
+              { height: PANEL + insets.bottom, paddingBottom: insets.bottom },
+            ]}
+          >
+            <View style={styles.settingsRow}>
+              {settings.camera}
+              {settings.lens}
+            </View>
+            <View style={styles.settingsRow}>
+              {settings.character}
+              {settings.look}
+              {settings.frame}
+            </View>
+            <View style={styles.center}>{stepper}</View>
+            <View style={styles.mainRow}>
+              {thumb}
+              {shutter}
+              <View style={styles.thumbSpacer} />
+            </View>
+          </View>
+          {panel}
+        </>
+      )}
     </View>
   );
 }
 
-/**
- * Lays its children out for the person holding the phone: the screen stays portrait, so this
- * turns the whole layer when the phone is held sideways.
- */
-function Upright(props: {
-  orientation: CameraOrientation | undefined;
-  box: { width: number; height: number };
-  children: React.ReactNode;
-}) {
-  const { width, height } = uprightSize(props.orientation, props.box);
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: (props.box.width - width) / 2,
-        top: (props.box.height - height) / 2,
-        width,
-        height,
-        transform: [{ rotate: `${iconRotation(props.orientation)}deg` }],
-      }}
-    >
-      {props.children}
-    </View>
-  );
-}
-
-const uprightSize = (
-  orientation: CameraOrientation | undefined,
-  box: { width: number; height: number },
-) => (isSideways(orientation) ? { width: box.height, height: box.width } : box);
-
-function SheetTitle({ children }: { children: string }) {
-  return (
-    <View style={{ paddingHorizontal: space.xl, paddingVertical: space.sm }}>
-      <Heading>{children}</Heading>
-    </View>
-  );
-}
-
-function TopButton(props: { icon: 'close' | 'filters'; label: string; onPress(): void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.label}
-      onPress={props.onPress}
-      hitSlop={8}
-      style={styles.topButton}
-    >
-      <Icon name={props.icon} size={22} color={c.control} />
-    </Pressable>
-  );
-}
-
-function Selector(props: { label: string; hint: string; shrink?: boolean; onPress(): void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${props.hint}: ${props.label}`}
-      onPress={props.onPress}
-      hitSlop={6}
-      style={[styles.selector, props.shrink ? { flexShrink: 1 } : { maxWidth: '34%' }]}
-    >
-      <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.selectorText}>
-        {props.label}
-      </Text>
-      <Icon name="down" size={12} color={c.controlMuted} />
-    </Pressable>
-  );
-}
-
-/** Darkens what the camera would not record and outlines the frame. */
-function FrameMask(props: {
-  box: { width: number; height: number };
-  frame: { width: number; height: number };
-  grid: boolean;
-  safeAreas: boolean;
-  /** Hide what lies outside the frame instead of darkening it. */
-  solid: boolean;
-}) {
-  const left = (props.box.width - props.frame.width) / 2;
-  const top = (props.box.height - props.frame.height) / 2;
-  const { width, height } = props.frame;
-  const mask = [styles.mask, props.solid && { backgroundColor: c.background }];
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[mask, { left: 0, right: 0, top: 0, height: top }]} />
-      <View style={[mask, { left: 0, right: 0, bottom: 0, height: top }]} />
-      <View style={[mask, { left: 0, width: left, top, height }]} />
-      <View style={[mask, { right: 0, width: left, top, height }]} />
-      <View style={[styles.frame, { left, top, width, height }]} />
-      {props.safeAreas
-        ? SAFE_AREAS.map((k) => (
-            <View
-              key={k}
-              style={[
-                styles.safe,
-                {
-                  left: left + (width * (1 - k)) / 2,
-                  top: top + (height * (1 - k)) / 2,
-                  width: width * k,
-                  height: height * k,
-                },
-              ]}
-            />
-          ))
-        : null}
-      {props.grid ? <Grid rect={{ left, top, width, height }} /> : null}
-    </View>
-  );
-}
+/** Used until the camera has reported its angle of view. */
+const FULL = { x: 1, y: 1 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
-  topBar: { flexDirection: 'row', alignItems: 'center' },
-  topButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  camera: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
-  cameraName: { color: c.control, fontSize: 15, fontWeight: '600' },
-  cameraFormat: { color: c.controlMuted, fontSize: 12 },
-  stage: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  none: { color: c.controlMuted, textAlign: 'center', marginTop: 80 },
-  mask: { position: 'absolute', backgroundColor: c.mask },
-  frame: { position: 'absolute', borderWidth: 1, borderColor: c.guide },
-  safe: {
+  stage: {
     position: 'absolute',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.controlMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  level: { position: 'absolute', top: 12, alignSelf: 'center' },
+  none: { color: c.controlMuted, textAlign: 'center', marginTop: 80 },
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  level: { position: 'absolute', top: 16, alignSelf: 'center' },
   noteWrap: {
     position: 'absolute',
     bottom: 10,
@@ -864,32 +785,57 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  readout: { height: READOUT, alignItems: 'center', justifyContent: 'center' },
-  readoutText: {
-    color: c.control,
-    fontSize: 12,
-    fontFamily: font.mono,
-    fontVariant: ['tabular-nums'],
-  },
-  selectors: {
+  mono: { fontFamily: font.mono, fontVariant: ['tabular-nums'] },
+  corners: {
+    position: 'absolute',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 16,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 4,
+    gap: 10,
   },
-  selector: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  selectorText: { color: c.control, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  mainRow: {
+  cluster: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: c.panel,
+  },
+  barRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 14,
   },
-  side: { width: 92, alignItems: 'center', gap: 4 },
-  sideLabel: { color: c.controlMuted, fontSize: 12, maxWidth: 92 },
+  settings: { flexDirection: 'row', gap: 12 },
+  camera: {
+    flexShrink: 1,
+    height: 40,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  cameraName: { color: c.control, fontSize: 13, fontWeight: '600' },
+  cameraFormat: { color: c.controlMuted, fontSize: 11 },
+  topBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: TOP_BAR,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  panel: { flex: 0, position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 8 },
+  settingsRow: { flexDirection: 'row', gap: 16, paddingHorizontal: 24 },
+  mainRow: {
+    height: 96,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
+  },
   thumb: {
     width: 52,
     height: 52,
@@ -901,30 +847,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  thumbSpacer: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  count: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    minWidth: 16,
+    textAlign: 'center',
+    color: c.control,
+    fontSize: 11,
+    fontWeight: '700',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    borderRadius: 6,
+    overflow: 'hidden',
+    paddingHorizontal: 3,
+  },
+  thumbSpacer: { width: 52, height: 52 },
   shutter: {
-    width: 74,
-    height: 74,
     borderRadius: 37,
     borderWidth: 3,
     borderColor: c.control,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 4,
   },
-  shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.control },
-  looks: { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.sm },
-  strength: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingVertical: space.sm,
-  },
-  strengthLabel: { ...type.caption, color: '#8C8C8C', flex: 1 },
-  disclaimer: {
-    ...type.caption,
-    color: '#8C8C8C',
-    paddingHorizontal: space.xl,
-    paddingTop: space.sm,
-  },
+  shutterInner: { flex: 1, borderRadius: 30, backgroundColor: c.control },
 });

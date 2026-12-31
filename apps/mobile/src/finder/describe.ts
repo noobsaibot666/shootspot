@@ -18,6 +18,7 @@ export function shotFacts(s: Shot): [label: string, value: string, mono?: boolea
     ['Frame', aspectText(s), true],
     ['Angle of view', `${s.hDeg.toFixed(1)}° × ${s.vDeg.toFixed(1)}°`, true],
   ];
+  if (s.character) out.push(['Character', `${s.character} (simulated)`]);
   if (s.look) out.push(['Look', s.look]);
   if (s.bearingDeg != null) out.push(['Direction', formatBearing(s.bearingDeg), true]);
   out.push([

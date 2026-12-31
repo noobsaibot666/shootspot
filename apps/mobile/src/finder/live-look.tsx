@@ -1,4 +1,4 @@
-import type { LookTable } from '@shootspot/shared/gear';
+import type { CharacterParams, LookTable } from '@shootspot/shared/gear';
 import { Component, type RefObject } from 'react';
 import type { CameraDevice, CameraPhotoOutput, CameraRef } from 'react-native-vision-camera';
 
@@ -9,15 +9,18 @@ interface Props {
   active: boolean;
   zoom: number;
   exposure: number;
-  table: LookTable;
+  table: LookTable | null;
   strength: number;
+  character: CharacterParams | null;
+  frame: { x: number; y: number };
+  sideways: boolean;
   onStarted(): void;
   onError(): void;
   /** The graphics part could not start: show the plain image instead. */
   onFailed(): void;
 }
 
-/** Loads the Skia camera only while a look is on, and steps aside if it fails. */
+/** Loads the Skia camera only while a look or lens character is on, and steps aside if it fails. */
 export class LiveLook extends Component<Props, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
