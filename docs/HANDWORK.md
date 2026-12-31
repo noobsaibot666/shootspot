@@ -252,6 +252,8 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
 - [ ] **4.11 Viewfinder field test (2.1.0)** ⏱ 20 min, after Claude has put a test build on your iPhone (say when you want it):
   - [ ] Stand 3 m from a wall or door you can measure. In the viewfinder pick **Full Frame**, **35 mm**, frame lines **Full**, phone sideways. The frame should cover **3.09 m** of the wall across (3% tolerance: 2.99 to 3.18 m). Repeat with 85 mm: **1.27 m** (1.23 to 1.31 m).
   - [ ] If you have a real camera with you, compare the same lens side by side.
+  - [ ] Turn on **Sun compass** and point at something whose direction you know (or the sun), first upright, then sideways. The direction should stay within 15° in both. Also check that notes and the readout read upright when the phone is sideways.
+  - [ ] Switch a look on and off a few times and take a shot after each change.
   - [ ] Turn on a look, move around, and say if the image stutters. Take a shot with it.
   - [ ] Save a few shots, reorder them, export one image and the PDF.
   - [ ] Look through the camera and lens lists for anything you own that is missing or wrong.

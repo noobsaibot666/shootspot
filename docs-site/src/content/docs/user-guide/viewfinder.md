@@ -11,7 +11,7 @@ It previews **framing only**. Depth of field, distortion, flare and light loss d
 
 ## Set up a kit
 
-1. Open _Viewfinder_ and tap the camera name.
+1. Open _Viewfinder_ and tap the camera.
 2. **Camera:** search for the model, then tap the recording format you plan to use. The format matters, because a cropped mode frames tighter than the full sensor. If your camera isn't listed, enter its sensor size in millimetres.
 3. **Lenses:** tap _Add lenses_ and choose prime sets, zooms or anamorphic lenses. You can also enter your own focal length, zoom range and squeeze. Tap a focal length in the kit to leave it out.
 
@@ -25,7 +25,7 @@ Some cameras say _Full sensor width assumed_. For these, only the sensor size is
 - Swipe sideways to change to the next lens, or tap a focal length. For zooms, drag the ring or pinch.
 - Tap to focus. Drag up or down to change the brightness.
 - **Frame lines** show 2.39, 1.85, 16:9 and other shapes inside the recording format.
-- The corner button shows or hides what lies outside the frame.
+- **Surround**, right of the shutter, shows or hides what lies outside the frame.
 - Under options you can turn on the grid, the safe areas (93% action, 90% title), the level and the sun compass.
 
 If a lens sees wider than your phone, the frame goes past the edge of the image and a note tells you.
@@ -40,7 +40,7 @@ Choose a built-in look, or add your own 3D `.cube` file with up to 65 points. Us
 
 ## Shots and shot lists
 
-Tap the shutter to save a shot with its camera, lens, focal length, angle of view and direction. Add a title and a note, put the shots in order, and move them between lists.
+Tap the shutter to save a shot with its camera, lens, focal length, angle of view and direction. The picture left of the shutter opens the list your shots go into. To use another list, open it in the _Viewfinder_ tab and tap _Open viewfinder_ there. Add a title and a note, put the shots in order, and move them between lists.
 
 - _Export image with lens data_ makes a picture with a caption.
 - _Shot list as PDF_ makes an A4 document of the whole list.
