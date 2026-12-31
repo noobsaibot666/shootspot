@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -24,7 +25,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../lib/motion';
-import { font, motion, radius, space, type, useTheme } from '../theme/tokens';
+import { font, radius, space, type, useTheme } from '../theme/tokens';
 
 /**
  * Building blocks: flat, monochrome and consistent (one type scale, one radius set, pill
@@ -337,27 +338,59 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
   );
 }
 
-/** A settings/menu row: icon, label, optional value or trailing control, chevron. */
+/**
+ * A settings/menu row: icon, label, optional value or trailing control, chevron. With `on` it is
+ * a switch; with `selected` it is one of several choices and shows a check.
+ */
 export function ListRow(props: {
   icon?: IconName;
   label: string;
   value?: string;
+  /** The value is a measurement: monospace, like all technical data. */
+  mono?: boolean;
+  on?: boolean;
+  selected?: boolean;
   danger?: boolean;
   trailing?: React.ReactNode;
   onPress?(): void;
 }) {
   const t = useTheme();
   const color = props.danger ? t.signalRed : t.ink;
+  const { on, selected } = props;
+  const role = on != null ? 'switch' : selected != null ? 'radio' : 'button';
+  const end =
+    on != null ? (
+      <Switch value={on} onValueChange={props.onPress} />
+    ) : selected != null ? (
+      <View style={{ width: 18 }}>
+        {selected ? <Icon name="check" size={18} color={t.ink} /> : null}
+      </View>
+    ) : props.onPress ? (
+      <Icon name="forward" size={18} color={t.muted} />
+    ) : null;
   const content = (
     <View style={styles.listRow}>
       {props.icon ? <Icon name={props.icon} size={22} color={color} /> : null}
       <Text style={[type.headline, { color, flex: 1, fontWeight: '500' }]}>{props.label}</Text>
-      {props.value ? <Text style={[type.body, { color: t.muted }]}>{props.value}</Text> : null}
-      {props.trailing ?? (props.onPress ? <Icon name="forward" size={18} color={t.muted} /> : null)}
+      {props.value ? (
+        props.mono ? (
+          <Mono style={{ color: t.muted }}>{props.value}</Mono>
+        ) : (
+          <Text style={[type.body, { color: t.muted }]}>{props.value}</Text>
+        )
+      ) : null}
+      {props.trailing ?? end}
     </View>
   );
   return props.onPress ? (
-    <Tap accessibilityRole="button" onPress={props.onPress} scaleTo={0.98}>
+    <Tap
+      accessibilityRole={role}
+      accessibilityState={
+        on != null ? { checked: on } : selected != null ? { selected } : undefined
+      }
+      onPress={props.onPress}
+      scaleTo={0.98}
+    >
       {content}
     </Tap>
   ) : (
@@ -450,6 +483,8 @@ export function TextTabs<K extends string>(props: {
 const SHEET_IN = { damping: 22, stiffness: 240, mass: 0.9 };
 const SHEET_OUT = { duration: 200, easing: Easing.in(Easing.cubic) };
 const SHEET_TRAVEL = 480;
+/** Time for the system to remove the closed sheet, so another screen can open. */
+const SHEET_GONE = 100;
 
 /** Bottom sheet with a slide-up animation (capture menu, small choices). */
 export function Sheet(props: { visible: boolean; onClose(): void; children: React.ReactNode }) {
@@ -463,10 +498,14 @@ export function Sheet(props: { visible: boolean; onClose(): void; children: Reac
     else y.value = 1;
   }, [props.visible, reduce, y]);
   const { onClose } = props;
-  const close = () => {
-    if (reduce) return onClose();
+  const close = (then?: () => void) => {
+    const finish = () => {
+      onClose();
+      if (then) setTimeout(then, SHEET_GONE);
+    };
+    if (reduce) return finish();
     y.value = withTiming(1, SHEET_OUT, (done) => {
-      if (done) scheduleOnRN(onClose);
+      if (done) scheduleOnRN(finish);
     });
   };
   const scrim = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, y.value)) }));
@@ -476,13 +515,17 @@ export function Sheet(props: { visible: boolean; onClose(): void; children: Reac
       transparent
       visible={props.visible}
       animationType="none"
-      onRequestClose={close}
+      onRequestClose={() => close()}
       statusBarTranslucent
     >
       <Animated.View
         style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }, scrim]}
       >
-        <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={close} />
+        <Pressable
+          accessibilityLabel="Close"
+          style={StyleSheet.absoluteFill}
+          onPress={() => close()}
+        />
       </Animated.View>
       <Animated.View
         // Screen readers stay inside the sheet while it's open; the scrim is a "Close" button.
@@ -518,23 +561,49 @@ export function Sheet(props: { visible: boolean; onClose(): void; children: Reac
   );
 }
 
-const SheetCtx = createContext<(() => void) | null>(null);
-function SheetContext({ close, children }: { close(): void; children: React.ReactNode }) {
+type CloseSheet = (then?: () => void) => void;
+const SheetCtx = createContext<CloseSheet | null>(null);
+function SheetContext({ close, children }: { close: CloseSheet; children: React.ReactNode }) {
   return <SheetCtx.Provider value={close}>{children}</SheetCtx.Provider>;
 }
+/** One of several choices in a sheet: applies at once and closes the sheet. */
+export function SheetOption(props: {
+  label: string;
+  value?: string;
+  selected: boolean;
+  onPress(): void;
+}) {
+  const close = useContext(SheetCtx);
+  return (
+    <View style={{ paddingHorizontal: space.sm }}>
+      <ListRow
+        {...props}
+        mono
+        onPress={() => {
+          props.onPress();
+          close?.();
+        }}
+      />
+    </View>
+  );
+}
+
 /** A sheet action: closes the sheet, then runs. */
-export function SheetAction(props: { icon: IconName; label: string; onPress(): void }) {
+export function SheetAction(props: {
+  icon: IconName;
+  label: string;
+  value?: string;
+  onPress(): void;
+}) {
   const close = useContext(SheetCtx);
   return (
     <View style={{ paddingHorizontal: space.sm }}>
       <ListRow
         icon={props.icon}
         label={props.label}
+        value={props.value}
         trailing={<View />}
-        onPress={() => {
-          close?.();
-          setTimeout(props.onPress, motion.fast);
-        }}
+        onPress={() => (close ? close(props.onPress) : props.onPress())}
       />
     </View>
   );

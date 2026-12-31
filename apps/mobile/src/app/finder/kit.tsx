@@ -11,7 +11,19 @@ import {
   type KitLens,
 } from '../../finder/store';
 import { space, type, useTheme } from '../../theme/tokens';
-import { Body, Button, Card, Chip, Field, IconButton, Label, ListRow, Row, Screen } from '../../ui';
+import {
+  Body,
+  Button,
+  Card,
+  Chip,
+  Field,
+  IconButton,
+  Label,
+  ListRow,
+  Mono,
+  Row,
+  Screen,
+} from '../../ui';
 
 /** The kit in use: its camera, its lenses, and switching between saved kits. */
 export default function KitScreen() {
@@ -81,12 +93,14 @@ export default function KitScreen() {
         <Card style={{ padding: 0 }}>
           <ListRow label={kit.camera.name} onPress={() => router.push('/finder/camera')} />
         </Card>
-        <Text style={[type.caption, { color: t.muted }]}>
+        <Mono style={{ color: t.muted }}>
           {kit.camera.format} · {mm(kit.camera.w)} × {mm(kit.camera.h)} mm
-          {kit.camera.assumed
-            ? '. Full sensor width assumed: a cropped recording mode frames tighter.'
-            : ''}
-        </Text>
+        </Mono>
+        {kit.camera.assumed ? (
+          <Text style={[type.caption, { color: t.muted }]}>
+            Full sensor width assumed. A cropped recording mode frames tighter.
+          </Text>
+        ) : null}
       </View>
 
       <View style={{ gap: space.sm }}>

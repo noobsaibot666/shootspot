@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
   PanResponder,
   Pressable,
   ScrollView,
@@ -28,6 +29,7 @@ import {
   useCameraPermission,
   useOrientation,
   usePhotoOutput,
+  type CameraOrientation,
   type CameraRef,
 } from 'react-native-vision-camera';
 import { Grid, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
@@ -44,8 +46,8 @@ import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
 import { addShot, currentList, shotPhoto, useShots } from '../../finder/shots';
 import { activeKit, activeLens, mm, setFinder, snapFocal, useFinder } from '../../finder/store';
 import { haptics } from '../../lib/device';
-import { camera as c, font, space } from '../../theme/tokens';
-import { Chip, IconButton, ListRow, Row, Sheet, SheetAction } from '../../ui';
+import { AlwaysDark, camera as c, font, space, type } from '../../theme/tokens';
+import { Chip, Heading, IconButton, ListRow, Sheet, SheetAction, SheetOption } from '../../ui';
 import { Icon } from '../../ui/icon';
 
 const TOP_BAR = 52;
@@ -64,7 +66,14 @@ const SAFE_AREAS = [0.93, 0.9];
  */
 export default function LiveFinder() {
   const { hasPermission } = useCameraPermission();
-  return hasPermission ? <Finder /> : <CameraPermission />;
+  const focused = useIsFocused();
+  return (
+    <AlwaysDark.Provider value>
+      {/* Only while in front: the kit and list screens over it follow the system theme. */}
+      {focused ? <StatusBar style="light" /> : null}
+      {hasPermission ? <Finder /> : <CameraPermission />}
+    </AlwaysDark.Provider>
+  );
 }
 
 function Finder() {
@@ -87,6 +96,7 @@ function Finder() {
   const [phone, setPhone] = useState<PhoneView | null>(null);
   const [exposure, setExposure] = useState(0);
   const [busy, setBusy] = useState(false);
+  const blink = useRef(new Animated.Value(0)).current;
   const [message, setMessage] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'frame' | 'lens' | 'look' | 'options' | null>(null);
 
@@ -108,6 +118,12 @@ function Finder() {
   const lookId = finder.look?.id;
   const table = useMemo(() => (lookId ? loadLook(lookId) : null), [lookId]);
   const strength = finder.look?.strength ?? 1;
+  // A look whose file is gone must not stay on by name while the image shows no change.
+  useEffect(() => {
+    if (!lookId || table) return;
+    setFinder({ look: null });
+    setMessage('That look could not be opened. Add its .cube file again.');
+  }, [lookId, table]);
   const [liveLookFailed, setLiveLookFailed] = useState(false);
   const onLookFailed = useCallback(() => {
     setLiveLookFailed(true);
@@ -210,6 +226,10 @@ function Finder() {
     if (busy || !placed || !lens) return;
     setBusy(true);
     haptics.light();
+    Animated.sequence([
+      Animated.timing(blink, { toValue: 1, duration: 50, useNativeDriver: true }),
+      Animated.timing(blink, { toValue: 0, duration: 160, useNativeDriver: true }),
+    ]).start();
     const bearing = sensors.headingDeg;
     try {
       const file = await photoOutput.capturePhotoToFile(
@@ -260,9 +280,20 @@ function Finder() {
     }
   }
 
+  const confirmDeleteLook = (id: string, name: string) =>
+    Alert.alert(`Delete ${name}?`, 'Shots already saved with it keep their look.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteLook(id) },
+    ]);
+
   const list = currentList(shots);
   const lastId = list.shotIds[list.shotIds.length - 1];
   const frameLabel = FRAME_LINES.find((f) => f.ratio === finder.ratio)?.label ?? 'Full';
+  const readout = [
+    `${mm(finder.focal)} mm${lens && lens.squeeze > 1 ? ` ${lens.squeeze}×` : ''}`,
+    `${tanToDeg(view.x).toFixed(1)}° × ${tanToDeg(view.y).toFixed(1)}°`,
+    `${Math.round(fullFrameEquivalent(view))} mm FF`,
+  ].join('  ·  ');
   const note = placed?.tooWide
     ? 'Wider than this phone sees. The frame goes past the image.'
     : placed?.tooLong
@@ -275,7 +306,6 @@ function Finder() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
       <View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + TOP_BAR }]}>
         <TopButton icon="close" label="Close viewfinder" onPress={() => router.back()} />
         <Pressable
@@ -325,14 +355,20 @@ function Finder() {
             <Text style={styles.none}>No camera found on this device.</Text>
           )}
           {prefs.compass && phone ? (
-            <ScoutCompassOverlay
-              preview={{ x: 0, y: 0, ...live }}
-              fix={sensors.fix}
-              headingDeg={sensors.headingDeg}
-              headingAccuracy={sensors.headingAccuracy}
-              viewDeg={tanToDeg(phone.at1.y / (placed?.zoom ?? 1))}
-            />
+            <Upright orientation={orientation} box={live}>
+              <ScoutCompassOverlay
+                preview={{ x: 0, y: 0, ...uprightSize(orientation, live) }}
+                fix={sensors.fix}
+                headingDeg={sensors.headingDeg}
+                headingAccuracy={sensors.headingAccuracy}
+                viewDeg={tanToDeg((sideways ? phone.at1.x : phone.at1.y) / (placed?.zoom ?? 1))}
+              />
+            </Upright>
           ) : null}
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: blink }]}
+          />
           <View
             style={StyleSheet.absoluteFill}
             {...responder.panHandlers}
@@ -348,27 +384,30 @@ function Finder() {
             safeAreas={finder.safeAreas}
           />
         ) : null}
-        {prefs.level ? (
-          <View pointerEvents="none" style={styles.level}>
-            <Level />
+        <Upright orientation={orientation} box={{ width: screenW, height: boxH }}>
+          {prefs.level ? (
+            <View style={styles.level}>
+              <Level />
+            </View>
+          ) : null}
+          <View style={styles.noteWrap}>
+            {note || message ? (
+              <Text accessibilityLiveRegion="polite" style={styles.note}>
+                {message ?? note}
+              </Text>
+            ) : null}
+            {sideways ? <Text style={[styles.readoutText, styles.note]}>{readout}</Text> : null}
           </View>
-        ) : null}
-        {note || message ? (
-          <View pointerEvents="none" style={styles.noteWrap}>
-            <Text accessibilityLiveRegion="polite" style={styles.note}>
-              {message ?? note}
-            </Text>
-          </View>
-        ) : null}
+        </Upright>
       </View>
 
-      <View style={styles.readout} accessible>
-        <Text style={styles.readoutText}>
-          {mm(finder.focal)} mm{lens && lens.squeeze > 1 ? ` ${lens.squeeze}×` : ''}
-          {'  ·  '}
-          {tanToDeg(view.x).toFixed(1)}° × {tanToDeg(view.y).toFixed(1)}°{'  ·  '}
-          {Math.round(fullFrameEquivalent(view))} mm FF
-        </Text>
+      {/* Held sideways, the readout moves onto the image, where it reads upright. */}
+      <View style={styles.readout}>
+        {sideways ? null : (
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.readoutText}>
+            {readout}
+          </Text>
+        )}
       </View>
 
       <View style={[panelStyle, { paddingBottom: insets.bottom + 8 }]}>
@@ -376,7 +415,8 @@ function Finder() {
           <Selector
             label={lens?.name ?? 'Add a lens'}
             hint="Lens"
-            onPress={() => (kit.lenses.length > 1 ? setSheet('lens') : router.push('/finder/kit'))}
+            shrink
+            onPress={() => (lens ? setSheet('lens') : router.push('/finder/kit'))}
           />
           <Selector
             label={lookId ? lookName(lookId) : 'No look'}
@@ -400,17 +440,22 @@ function Finder() {
             accessibilityRole="button"
             accessibilityLabel={`Shots in ${list.name}: ${list.shotIds.length}`}
             onPress={() => router.push(`/finder/list/${list.id}`)}
-            style={[styles.thumb, rotate]}
+            style={styles.side}
           >
-            {lastId ? (
-              <Image
-                source={{ uri: shotPhoto(lastId).uri }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-              />
-            ) : (
-              <Icon name="film" size={22} color={c.controlMuted} />
-            )}
+            <View style={[styles.thumb, rotate]}>
+              {lastId ? (
+                <Image
+                  source={{ uri: shotPhoto(lastId).uri }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                />
+              ) : (
+                <Icon name="film" size={22} color={c.controlMuted} />
+              )}
+            </View>
+            <Text numberOfLines={1} style={styles.sideLabel}>
+              {list.shotIds.length ? `${list.name} · ${list.shotIds.length}` : list.name}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -432,77 +477,87 @@ function Finder() {
               haptics.selection();
               setFinder({ surround: !finder.surround });
             }}
-            style={styles.thumbSpacer}
+            style={styles.side}
           >
-            <Icon
-              name="viewfinder"
-              size={24}
-              color={finder.surround ? c.control : c.controlOff}
-              style={rotate}
-            />
+            <View style={styles.thumbSpacer}>
+              <Icon
+                name="viewfinder"
+                size={24}
+                color={finder.surround ? c.control : c.controlOff}
+                style={rotate}
+              />
+            </View>
+            <Text numberOfLines={1} style={styles.sideLabel}>
+              {finder.surround ? 'Surround' : 'Frame only'}
+            </Text>
           </Pressable>
         </View>
       </View>
 
       <Sheet visible={sheet === 'lens'} onClose={() => setSheet(null)}>
+        <SheetTitle>Lens</SheetTitle>
         <ScrollView style={{ maxHeight: screenH * 0.5 }}>
           {kit.lenses.map((l) => (
-            <ListRow
+            <SheetOption
               key={l.id}
               label={l.name}
               value={l.squeeze > 1 ? `${l.squeeze}×` : undefined}
-              trailing={
-                l.id === lens?.id ? <Icon name="check" size={18} color={c.level} /> : <View />
-              }
-              onPress={() => {
-                setFinder({ lensId: l.id, focal: snapFocal(l, finder.focal) });
-                setSheet(null);
-              }}
+              selected={l.id === lens?.id}
+              onPress={() => setFinder({ lensId: l.id, focal: snapFocal(l, finder.focal) })}
             />
           ))}
         </ScrollView>
+        <SheetAction
+          icon="add"
+          label="Add or change lenses"
+          onPress={() => router.push('/finder/kit')}
+        />
       </Sheet>
       <Sheet visible={sheet === 'frame'} onClose={() => setSheet(null)}>
+        <SheetTitle>Frame lines</SheetTitle>
         {FRAME_LINES.map((f) => (
-          <ListRow
+          <SheetOption
             key={f.label}
             label={f.ratio ? f.label : 'Full recording format'}
-            trailing={
-              f.ratio === finder.ratio ? <Icon name="check" size={18} color={c.level} /> : <View />
-            }
-            onPress={() => {
-              setFinder({ ratio: f.ratio });
-              setSheet(null);
-            }}
+            selected={f.ratio === finder.ratio}
+            onPress={() => setFinder({ ratio: f.ratio })}
           />
         ))}
       </Sheet>
       <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)}>
-        <ScrollView style={{ maxHeight: screenH * 0.55 }}>
-          {[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS, ...finder.looks].map((l) => (
-            <ListRow
-              key={l.id ?? 'none'}
-              label={l.name}
-              trailing={
-                <Row>
-                  {l.id === (lookId ?? null) ? (
-                    <Icon name="check" size={18} color={c.level} />
-                  ) : null}
-                  {finder.looks.some((x) => x.id === l.id) ? (
+        <SheetTitle>Look</SheetTitle>
+        <ScrollView style={{ maxHeight: screenH * 0.5 }}>
+          <View style={{ paddingHorizontal: space.sm }}>
+            {[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS, ...finder.looks].map((l) => {
+              const own = finder.looks.some((x) => x.id === l.id);
+              return (
+                <View key={l.id ?? 'none'} style={styles.lookRow}>
+                  <View style={{ flex: 1 }}>
+                    <ListRow
+                      label={l.name}
+                      selected={l.id === (lookId ?? null)}
+                      onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
+                    />
+                  </View>
+                  {own ? (
                     <IconButton
                       icon="trash"
                       label={`Delete ${l.name}`}
-                      onPress={() => deleteLook(l.id!)}
+                      onPress={() => confirmDeleteLook(l.id!, l.name)}
                     />
                   ) : null}
-                </Row>
-              }
-              onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
-            />
-          ))}
+                </View>
+              );
+            })}
+          </View>
         </ScrollView>
         {finder.look ? (
-          <Row style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Strength of the look"
+            style={styles.strength}
+          >
+            <Text style={styles.strengthLabel}>Strength</Text>
             {[0.25, 0.5, 0.75, 1].map((v) => (
               <Chip
                 key={v}
@@ -511,7 +566,7 @@ function Finder() {
                 onPress={() => setFinder({ look: { id: finder.look!.id, strength: v } })}
               />
             ))}
-          </Row>
+          </View>
         ) : null}
         <SheetAction icon="add" label="Add a .cube file" onPress={() => void addLook()} />
         <Text style={styles.disclaimer}>
@@ -520,29 +575,30 @@ function Finder() {
         </Text>
       </Sheet>
       <Sheet visible={sheet === 'options'} onClose={() => setSheet(null)}>
-        <ToggleRow label="Grid" on={prefs.grid} onPress={() => setPrefs({ grid: !prefs.grid })} />
-        <ToggleRow
-          label="Safe areas"
-          on={finder.safeAreas}
-          onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
-        />
-        <ToggleRow
-          label="Level"
-          on={prefs.level}
-          onPress={() => setPrefs({ level: !prefs.level })}
-        />
-        <ToggleRow
-          label="Sun compass"
-          on={prefs.compass}
-          onPress={() => setPrefs({ compass: !prefs.compass })}
-        />
-        <ListRow
+        <SheetTitle>Viewfinder options</SheetTitle>
+        <View style={{ paddingHorizontal: space.sm }}>
+          <ListRow label="Grid" on={prefs.grid} onPress={() => setPrefs({ grid: !prefs.grid })} />
+          <ListRow
+            label="Safe areas"
+            on={finder.safeAreas}
+            onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
+          />
+          <ListRow
+            label="Level"
+            on={prefs.level}
+            onPress={() => setPrefs({ level: !prefs.level })}
+          />
+          <ListRow
+            label="Sun compass"
+            on={prefs.compass}
+            onPress={() => setPrefs({ compass: !prefs.compass })}
+          />
+        </View>
+        <SheetAction
+          icon="ruler"
           label="Calibrate this phone"
           value={factor ? 'Calibrated' : undefined}
-          onPress={() => {
-            setSheet(null);
-            router.push('/finder/calibrate');
-          }}
+          onPress={() => router.push('/finder/calibrate')}
         />
         <Text style={styles.disclaimer}>
           Previews framing only. Depth of field, distortion and flare depend on the real lens.
@@ -552,14 +608,43 @@ function Finder() {
   );
 }
 
-function ToggleRow(props: { label: string; on: boolean; onPress(): void }) {
+/**
+ * Lays its children out for the person holding the phone: the screen stays portrait, so this
+ * turns the whole layer when the phone is held sideways.
+ */
+function Upright(props: {
+  orientation: CameraOrientation | undefined;
+  box: { width: number; height: number };
+  children: React.ReactNode;
+}) {
+  const { width, height } = uprightSize(props.orientation, props.box);
   return (
-    <ListRow
-      label={props.label}
-      value={props.on ? 'On' : 'Off'}
-      trailing={<View />}
-      onPress={props.onPress}
-    />
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: (props.box.width - width) / 2,
+        top: (props.box.height - height) / 2,
+        width,
+        height,
+        transform: [{ rotate: `${iconRotation(props.orientation)}deg` }],
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+const uprightSize = (
+  orientation: CameraOrientation | undefined,
+  box: { width: number; height: number },
+) => (isSideways(orientation) ? { width: box.height, height: box.width } : box);
+
+function SheetTitle({ children }: { children: string }) {
+  return (
+    <View style={{ paddingHorizontal: space.xl, paddingVertical: space.sm }}>
+      <Heading>{children}</Heading>
+    </View>
   );
 }
 
@@ -577,14 +662,14 @@ function TopButton(props: { icon: 'close' | 'filters'; label: string; onPress():
   );
 }
 
-function Selector(props: { label: string; hint: string; onPress(): void }) {
+function Selector(props: { label: string; hint: string; shrink?: boolean; onPress(): void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${props.hint}: ${props.label}`}
       onPress={props.onPress}
       hitSlop={6}
-      style={styles.selector}
+      style={[styles.selector, props.shrink ? { flexShrink: 1 } : { maxWidth: '34%' }]}
     >
       <Text numberOfLines={1} style={styles.selectorText}>
         {props.label}
@@ -649,7 +734,14 @@ const styles = StyleSheet.create({
     borderColor: c.controlMuted,
   },
   level: { position: 'absolute', top: 12, alignSelf: 'center' },
-  noteWrap: { position: 'absolute', bottom: 10, left: 16, right: 16, alignItems: 'center' },
+  noteWrap: {
+    position: 'absolute',
+    bottom: 10,
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
   note: {
     color: c.control,
     fontSize: 13,
@@ -675,15 +767,17 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 4,
   },
-  selector: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, flexShrink: 1 },
+  selector: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   selectorText: { color: c.control, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   mainRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 30,
+    paddingHorizontal: 16,
   },
+  side: { width: 92, alignItems: 'center', gap: 4 },
+  sideLabel: { color: c.controlMuted, fontSize: 12, maxWidth: 92 },
   thumb: {
     width: 52,
     height: 52,
@@ -706,11 +800,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.control },
+  lookRow: { flexDirection: 'row', alignItems: 'center' },
+  strength: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
+  },
+  strengthLabel: { ...type.caption, color: '#8C8C8C', flex: 1 },
   disclaimer: {
+    ...type.caption,
     color: '#8C8C8C',
-    fontSize: 13,
-    lineHeight: 18,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.xl,
     paddingTop: space.sm,
   },
 });

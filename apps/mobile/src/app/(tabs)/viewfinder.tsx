@@ -7,8 +7,9 @@ import { ShotImage } from '../../finder/shot-image';
 import { addList, useShots } from '../../finder/shots';
 import { activeKit, useFinder } from '../../finder/store';
 import { radius, space, type, useTheme } from '../../theme/tokens';
-import { Body, Button, Field, Heading, ListRow, Row, Tap, Title } from '../../ui';
+import { Body, Button, Field, Heading, Label, Mono, Row, Tap, Title } from '../../ui';
 import { useChromeScroll } from '../../ui/chrome';
+import { Icon } from '../../ui/icon';
 
 /** Viewfinder tab (D-46): the kit in use, the way into the live viewfinder, and shot lists. */
 export default function ViewfinderTab() {
@@ -16,7 +17,9 @@ export default function ViewfinderTab() {
   const insets = useSafeAreaInsets();
   const onScroll = useChromeScroll();
   const kit = activeKit(useFinder());
-  const { lists, shots } = useShots();
+  const kitName = kit.name.trim() || 'Unnamed kit';
+  const lenses = kit.lenses.map((l) => l.name).join(', ') || 'No lenses yet';
+  const { lists, shots, currentListId } = useShots();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
 
@@ -44,24 +47,30 @@ export default function ViewfinderTab() {
         <Title sub="See how a camera and lens frame the location before you bring them.">
           Viewfinder
         </Title>
-        <View style={{ backgroundColor: t.surface, borderRadius: radius.card }}>
-          <ListRow
-            icon="video"
-            label={kit.camera.name}
-            value={kit.name}
-            onPress={() => router.push('/finder/kit')}
-          />
-          <Text
-            style={[
-              type.caption,
-              { color: t.muted, paddingHorizontal: space.lg, paddingBottom: space.lg },
-            ]}
-          >
-            {kit.camera.format}
-            {'\n'}
-            {kit.lenses.map((l) => l.name).join(', ') || 'No lenses yet'}
-          </Text>
-        </View>
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={`${kitName}: ${kit.camera.name}, ${kit.camera.format}, ${lenses}. Change camera or lenses`}
+          onPress={() => router.push('/finder/kit')}
+          scaleTo={0.98}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.lg,
+            padding: space.lg,
+            backgroundColor: t.surface,
+            borderRadius: radius.card,
+          }}
+        >
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Label>{kitName}</Label>
+            <Text style={[type.headline, { color: t.ink }]}>{kit.camera.name}</Text>
+            <Mono style={{ color: t.muted }}>{kit.camera.format}</Mono>
+            <Text numberOfLines={2} style={[type.caption, { color: t.muted }]}>
+              {lenses}
+            </Text>
+          </View>
+          <Icon name="forward" size={18} color={t.muted} />
+        </Tap>
         <Button
           label="Open viewfinder"
           icon="viewfinder"
@@ -119,7 +128,11 @@ export default function ViewfinderTab() {
                   justifyContent: 'center',
                 }}
               >
-                {cover ? <ShotImage shot={cover} style={{ width: '100%' }} /> : null}
+                {cover ? (
+                  <ShotImage shot={cover} style={{ width: '100%' }} />
+                ) : (
+                  <Icon name="film" size={20} color={t.muted} style={{ alignSelf: 'center' }} />
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={[type.headline, { color: t.ink }]}>
@@ -127,8 +140,10 @@ export default function ViewfinderTab() {
                 </Text>
                 <Text style={[type.caption, { color: t.muted }]}>
                   {l.shotIds.length === 1 ? '1 shot' : `${l.shotIds.length} shots`}
+                  {lists.length > 1 && l.id === currentListId ? ' · New shots go here' : ''}
                 </Text>
               </View>
+              <Icon name="forward" size={18} color={t.muted} />
             </Tap>
           );
         })}

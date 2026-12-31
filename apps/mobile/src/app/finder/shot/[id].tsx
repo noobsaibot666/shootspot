@@ -5,8 +5,8 @@ import { shotFacts } from '../../../finder/describe';
 import { shareShot } from '../../../finder/export';
 import { ShotImage } from '../../../finder/shot-image';
 import { deleteShot, moveShot, updateShot, useShots } from '../../../finder/shots';
-import { space, type, useTheme } from '../../../theme/tokens';
-import { Button, Field, ListRow, Row, Sheet, SheetAction } from '../../../ui';
+import { font, space, type, useTheme } from '../../../theme/tokens';
+import { Field, ListRow, Row, Sheet, SheetAction } from '../../../ui';
 
 /** One shot: the frame, what it was planned with, and the member's own title and note. */
 export default function ShotScreen() {
@@ -58,10 +58,17 @@ export default function ShotScreen() {
           onChangeText={(note) => updateShot(id, { note })}
         />
         <View style={{ gap: space.sm }}>
-          {shotFacts(shot).map(([label, value]) => (
+          {shotFacts(shot).map(([label, value, mono]) => (
             <Row key={label} style={{ alignItems: 'flex-start' }}>
               <Text style={[type.body, { color: t.muted, width: 124 }]}>{label}</Text>
-              <Text selectable style={[type.body, { color: t.ink, flex: 1 }]}>
+              <Text
+                selectable
+                style={[
+                  type.body,
+                  { color: t.ink, flex: 1 },
+                  mono ? { fontFamily: font.mono, fontSize: 13 } : null,
+                ]}
+              >
                 {value}
               </Text>
             </Row>
@@ -79,7 +86,14 @@ export default function ShotScreen() {
           icon="folder"
           label="Move to another list"
           value={list.name}
-          onPress={() => setMoving(true)}
+          onPress={() =>
+            state.lists.length > 1
+              ? setMoving(true)
+              : Alert.alert(
+                  'There is no other list yet',
+                  'Create one in the Viewfinder tab, then move the shot there.',
+                )
+          }
         />
         <ListRow
           icon="trash"
@@ -111,14 +125,6 @@ export default function ShotScreen() {
               onPress={() => moveShot(id, l.id)}
             />
           ))}
-        {state.lists.length < 2 ? (
-          <Text style={[type.body, { color: t.muted, padding: space.lg }]}>
-            There is no other list yet. Create one in the Viewfinder tab.
-          </Text>
-        ) : null}
-        <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
-          <Button label="Close" kind="ghost" onPress={() => setMoving(false)} />
-        </View>
       </Sheet>
     </ScrollView>
   );

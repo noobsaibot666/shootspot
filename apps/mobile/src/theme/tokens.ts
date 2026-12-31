@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Platform, useColorScheme, type TextStyle } from 'react-native';
 
 /**
@@ -38,9 +39,14 @@ export const palette = {
 
 export type Palette = { [K in keyof (typeof palette)['light']]: string };
 
+/** True around screens that stay dark in both system themes, so their sheets do too (D-19). */
+export const AlwaysDark = createContext(false);
+
 /** Follows the system theme (D-19). */
 export function useTheme(): Palette {
-  return useColorScheme() === 'dark' ? palette.dark : palette.light;
+  const forced = useContext(AlwaysDark);
+  const dark = useColorScheme() === 'dark';
+  return forced || dark ? palette.dark : palette.light;
 }
 
 /** The camera and full-screen viewer are always dark, regardless of system theme (D-19). */

@@ -17,20 +17,23 @@ import { Body, Button, Field, ListRow, Row } from '../../ui';
 import { Icon } from '../../ui/icon';
 
 const key = (cam: GearCamera) => `${cam.b} ${cam.m}`;
+const inUse = (camera: KitCamera) => CAMERAS.find((cam) => key(cam) === camera.name);
 
 /** Pick a camera, then its recording format; or type a sensor size. */
 export default function CameraPicker() {
   const t = useTheme();
   const kit = activeKit(useFinder());
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState<string | null>(key(GENERIC_CAMERA));
+  const [open, setOpen] = useState<string | null>(() => key(inUse(kit.camera) ?? GENERIC_CAMERA));
   const [w, setW] = useState('');
   const [h, setH] = useState('');
 
-  const found = useMemo(
-    () => CAMERAS.filter((cam) => cam === GENERIC_CAMERA || matches(query, key(cam))),
-    [query],
-  );
+  const found = useMemo(() => {
+    if (query.trim()) return CAMERAS.filter((cam) => matches(query, key(cam)));
+    // The camera in use comes first, so changing its recording format takes one tap.
+    const own = inUse(kit.camera);
+    return own ? [own, ...CAMERAS.filter((cam) => cam !== own)] : CAMERAS;
+  }, [query, kit.camera]);
 
   function choose(camera: KitCamera) {
     updateKit(kit.id, { camera });
@@ -73,9 +76,8 @@ export default function CameraPicker() {
                       key={f.n}
                       label={f.n}
                       value={`${mm(f.w)} × ${mm(f.h)}`}
-                      trailing={
-                        on ? <Icon name="check" size={18} color={t.signalGreen} /> : <View />
-                      }
+                      mono
+                      selected={on}
                       onPress={() => choose(next)}
                     />
                   );
@@ -86,7 +88,7 @@ export default function CameraPicker() {
       }}
       ListFooterComponent={
         <View style={{ padding: space.lg, gap: space.md }}>
-          {found.length <= 1 && query ? (
+          {found.length === 0 ? (
             <Body muted>No camera with that name. Enter its sensor size below.</Body>
           ) : null}
           <Text style={[type.headline, { color: t.ink }]}>Your own sensor size</Text>

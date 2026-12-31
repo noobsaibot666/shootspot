@@ -13,7 +13,7 @@ import {
   type KitLens,
 } from '../../finder/store';
 import { space, useTheme } from '../../theme/tokens';
-import { Button, Chip, Field, Heading, ListRow, Row } from '../../ui';
+import { Body, Button, Chip, Field, Heading, ListRow, Row } from '../../ui';
 import { Icon } from '../../ui/icon';
 
 const SQUEEZES = [1, 1.3, 1.33, 1.5, 1.6, 1.8, 2];
@@ -91,18 +91,20 @@ export default function LensPicker() {
           </Row>
         </View>
       }
+      ListEmptyComponent={
+        <View style={{ paddingHorizontal: space.lg }}>
+          <Body muted>No lens with that name. Enter its focal length below.</Body>
+        </View>
+      }
       renderItem={({ item: l }) => {
         const on = kit.lenses.some((x) => x.id === l.id);
         return (
           <ListRow
             label={l.name}
             value={l.squeeze > 1 ? `${l.squeeze}×` : undefined}
+            mono
             trailing={
-              <Icon
-                name={on ? 'done.fill' : 'add'}
-                size={20}
-                color={on ? t.signalGreen : t.muted}
-              />
+              <Icon name={on ? 'done.fill' : 'add'} size={20} color={on ? t.ink : t.muted} />
             }
             onPress={() => toggle(l)}
           />

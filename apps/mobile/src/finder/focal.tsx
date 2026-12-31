@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 import { haptics } from '../lib/device';
@@ -35,16 +36,23 @@ function Primes(props: {
   textStyle?: object;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
+  const { width } = useWindowDimensions();
   const index = props.values.indexOf(props.focal);
+  // Half a screen of space on both sides, so the lens in use always sits in the middle.
+  const side = (width - STEP) / 2;
+  const x = Math.max(0, index) * STEP;
+  const first = useRef(x);
   useEffect(() => {
-    scroll.current?.scrollTo({ x: Math.max(0, index) * STEP, animated: true });
-  }, [index]);
+    scroll.current?.scrollTo({ x, animated: true });
+  }, [x]);
   return (
     <ScrollView
       ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.primes}
+      contentOffset={{ x: first.current, y: 0 }}
+      style={styles.strip}
+      contentContainerStyle={{ paddingHorizontal: side, alignItems: 'center' }}
       accessibilityRole="radiogroup"
       accessibilityLabel="Focal length"
     >
@@ -72,7 +80,10 @@ function Primes(props: {
   );
 }
 
-const RING = 260;
+/** Longest ring, and the space beside it on narrow phones. */
+const RING_MAX = 260;
+const RING_BESIDE = 120;
+const KNOB = 56;
 
 /** Logarithmic, like a zoom lens: the same drag always changes the view by the same factor. */
 function ZoomRing(props: {
@@ -82,9 +93,10 @@ function ZoomRing(props: {
   textStyle?: object;
 }) {
   const [wide, tele] = props.range;
+  const ring = Math.min(RING_MAX, useWindowDimensions().width - RING_BESIDE);
   const span = Math.log(tele / wide);
-  const latest = useRef(props);
-  latest.current = props;
+  const latest = useRef({ ...props, ring });
+  latest.current = { ...props, ring };
   const start = useRef(props.focal);
   const responder = useMemo(
     () =>
@@ -96,7 +108,7 @@ function ZoomRing(props: {
         },
         onPanResponderMove: (_, g) => {
           const [w, t] = latest.current.range;
-          const v = start.current * Math.exp((g.dx / RING) * Math.log(t / w));
+          const v = start.current * Math.exp((g.dx / latest.current.ring) * Math.log(t / w));
           latest.current.onChange(Math.round(Math.min(t, Math.max(w, v)) * 10) / 10);
         },
       }),
@@ -117,9 +129,9 @@ function ZoomRing(props: {
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
     >
       <Text style={styles.ringEnd}>{mm(wide)}</Text>
-      <View style={styles.ring}>
+      <View style={[styles.ring, { width: ring }]}>
         <View style={styles.ringLine} />
-        <View style={[styles.knob, { left: at * RING - 28 }]}>
+        <View style={[styles.knob, { left: at * ring - KNOB / 2 }]}>
           <Text style={[styles.primeText, styles.primeTextOn, props.textStyle]}>
             {mm(props.focal)}
           </Text>
@@ -131,7 +143,7 @@ function ZoomRing(props: {
 }
 
 const styles = StyleSheet.create({
-  primes: { paddingHorizontal: 20, alignItems: 'center', flexGrow: 1, justifyContent: 'center' },
+  strip: { height: 44, flexGrow: 0 },
   prime: {
     width: STEP,
     height: 44,
@@ -148,12 +160,18 @@ const styles = StyleSheet.create({
   },
   primeTextOn: { color: c.control, fontWeight: '700' },
   ringWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 44 },
-  ringEnd: { width: 40, textAlign: 'center', color: c.controlMuted, fontSize: 12 },
-  ring: { width: RING, height: 44, justifyContent: 'center' },
+  ringEnd: {
+    width: 48,
+    textAlign: 'center',
+    color: c.controlMuted,
+    fontSize: 12,
+    fontFamily: font.mono,
+  },
+  ring: { height: 44, justifyContent: 'center' },
   ringLine: { height: StyleSheet.hairlineWidth * 2, backgroundColor: c.controlOff },
   knob: {
     position: 'absolute',
-    width: 56,
+    width: KNOB,
     height: 32,
     borderRadius: 16,
     backgroundColor: '#3A3A3A',

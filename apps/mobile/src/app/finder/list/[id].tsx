@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { focalText } from '../../../finder/describe';
@@ -22,10 +22,18 @@ export default function ShotListScreen() {
   const list = state.lists.find((l) => l.id === id);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const navigation = useNavigation();
 
   if (!list) return <Stack.Screen options={{ title: 'Shot list' }} />;
   const shots = list.shotIds.flatMap((x) => state.shots[x] ?? []);
-  const current = state.currentListId === list.id;
+
+  /** New shots go here from now on. Returns to an open viewfinder instead of starting a second. */
+  function openViewfinder() {
+    setCurrentList(list!.id);
+    const open = navigation.getState()?.routes.some((r) => r.name === 'finder/live');
+    if (open) router.dismissTo('/finder/live');
+    else router.push('/finder/live');
+  }
 
   function move(index: number, delta: -1 | 1) {
     const next = [...list!.shotIds];
@@ -88,13 +96,10 @@ export default function ShotListScreen() {
             ) : null}
             <Row wrap>
               <Button
-                label={current ? 'Open viewfinder' : 'Add shots here'}
+                label="Open viewfinder"
                 icon="viewfinder"
                 size="small"
-                onPress={() => {
-                  setCurrentList(list.id);
-                  router.push('/finder/live');
-                }}
+                onPress={openViewfinder}
               />
               {shots.length ? (
                 <Button
@@ -109,7 +114,9 @@ export default function ShotListScreen() {
             </Row>
           </View>
         }
-        ListEmptyComponent={<Body muted>No shots yet. Shots you take now go into this list.</Body>}
+        ListEmptyComponent={
+          <Body muted>No shots yet. Open the viewfinder from here to add shots to this list.</Body>
+        }
         renderItem={({ item: s, index }) => (
           <Tap
             accessibilityRole="button"
