@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CAMERAS,
+  GENERIC_CAMERA,
+  LENSES,
+  calibrationFactor,
+  cropToAspect,
+  degToTan,
+  frameOnPhone,
+  fullFrameEquivalent,
+  tanToDeg,
+  viewTan,
+} from './index';
+
+const FF = GENERIC_CAMERA.f[0]!;
+/** Like an iPhone virtual camera: zoom 1 = ultra-wide, 4:3 live image. */
+const phone = { at1: { x: degToTan(106), y: degToTan(106) * 0.75 }, minZoom: 1, maxZoom: 20 };
+
+describe('viewTan', () => {
+  it('matches published full-frame angles of view', () => {
+    expect(tanToDeg(viewTan(FF, 50).x)).toBeCloseTo(39.6, 1);
+    expect(tanToDeg(viewTan(FF, 24).x)).toBeCloseTo(73.7, 1);
+    expect(tanToDeg(viewTan(FF, 50).y)).toBeCloseTo(27.0, 1);
+  });
+  it('widens only the horizontal view for anamorphic lenses', () => {
+    const s = viewTan(FF, 50);
+    const a = viewTan(FF, 50, 2);
+    expect(a.x).toBeCloseTo(s.x * 2);
+    expect(a.y).toBe(s.y);
+    expect(fullFrameEquivalent(a)).toBeCloseTo(25);
+  });
+});
+
+describe('cropToAspect', () => {
+  it('trims height for wide frame lines and width for tall ones', () => {
+    const v = viewTan(FF, 50);
+    const wide = cropToAspect(v, 2.39);
+    expect([wide.x, wide.x / wide.y]).toEqual([v.x, expect.closeTo(2.39)]);
+    const tall = cropToAspect(v, 9 / 16);
+    expect([tall.y, tall.x / tall.y]).toEqual([v.y, expect.closeTo(9 / 16)]);
+    expect(cropToAspect(v, null)).toBe(v);
+  });
+});
+
+describe('frameOnPhone', () => {
+  it('fills the live image when the phone can reach the view', () => {
+    const f = frameOnPhone(viewTan(FF, 35), phone);
+    expect(Math.max(f.x, f.y)).toBeCloseTo(1);
+    expect([f.tooWide, f.tooLong]).toEqual([false, false]);
+    // 3:2 is wider than the 4:3 live image, so the width decides.
+    expect(f.zoom).toBeCloseTo(degToTan(106) / (18 / 35));
+  });
+  it('reports a view wider than the phone, with the true oversize', () => {
+    const f = frameOnPhone(viewTan(FF, 8), phone);
+    expect(f.zoom).toBe(1);
+    expect(f.tooWide).toBe(true);
+    expect(f.x).toBeCloseTo(36 / 16 / degToTan(106));
+  });
+  it('draws a small frame when the zoom runs out', () => {
+    const f = frameOnPhone(viewTan(FF, 600), phone);
+    expect(f.zoom).toBe(20);
+    expect(f.tooLong).toBe(true);
+    expect(f.x).toBeLessThan(1);
+  });
+});
+
+describe('calibrationFactor', () => {
+  it('is 1 for a perfect phone, and refuses nonsense', () => {
+    const fraction = 0.5;
+    const distanceM = 3;
+    const widthM = 2 * distanceM * fraction * phone.at1.x;
+    expect(calibrationFactor(phone, { widthM, distanceM, fraction, zoom: 1 })).toBeCloseTo(1);
+    expect(calibrationFactor(phone, { widthM: widthM * 2, distanceM, fraction, zoom: 1 })).toBe(
+      null,
+    );
+    expect(calibrationFactor(phone, { widthM: 0, distanceM, fraction, zoom: 1 })).toBe(null);
+  });
+});
+
+describe('gear data', () => {
+  it('has plausible sizes and unique cameras and formats', () => {
+    expect(CAMERAS.length).toBeGreaterThan(300);
+    const ids = CAMERAS.map((c) => `${c.b} ${c.m}`.toLowerCase());
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const c of CAMERAS) {
+      expect(c.f.length, c.m).toBeGreaterThan(0);
+      expect(new Set(c.f.map((f) => f.n)).size, c.m).toBe(c.f.length);
+      for (const f of c.f) {
+        expect(f.w, `${c.m} ${f.n}`).toBeGreaterThanOrEqual(2);
+        expect(f.w, `${c.m} ${f.n}`).toBeLessThanOrEqual(75);
+        expect(f.w / f.h).toBeGreaterThan(0.85);
+        expect(f.w / f.h).toBeLessThan(3.2);
+      }
+    }
+  });
+  it('lists lenses in order with a source', () => {
+    expect(new Set(LENSES.map((l) => l.id)).size).toBe(LENSES.length);
+    for (const l of LENSES) {
+      expect(!!l.mm !== !!l.zoom, l.id).toBe(true);
+      if (l.mm) expect(l.mm, l.id).toEqual([...new Set(l.mm)].sort((a, b) => a - b));
+      for (const [wide, tele] of l.zoom ?? []) expect(wide, l.id).toBeLessThan(tele);
+      if (l.b !== 'Generic') expect(l.src, l.id).toMatch(/^https:/);
+    }
+  });
+});

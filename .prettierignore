@@ -7,3 +7,4 @@ apps/mobile/android
 docs/production
 .astro
 apps/mobile/targets/*/Assets.xcassets
+packages/shared/src/gear/cameras.json
