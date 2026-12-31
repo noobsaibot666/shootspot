@@ -193,6 +193,7 @@ export default function Publish() {
             <Switch
               value={state.attributed}
               onValueChange={toggleAttribution}
+              style={{ alignSelf: 'center' }}
               accessibilityLabel="Show my name on this location"
             />
           </Row>

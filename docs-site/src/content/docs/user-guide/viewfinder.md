@@ -23,7 +23,8 @@ Some cameras say _Full sensor width assumed_. For these, only the sensor size is
 
 - Hold the phone upright or sideways. The frame stays level and turns with you.
 - Swipe sideways to change to the next lens, or tap a focal length. For zooms, drag the ring or pinch.
-- Tap to focus. Drag up or down to change the brightness.
+- Tap to focus. Drag up or down to change the brightness; the value shows on the image. Tap again to go back to normal.
+- The phone stays awake while the viewfinder is open.
 - **Frame lines** show 2.39, 1.85, 16:9 and other shapes inside the recording format.
 - **Surround**, right of the shutter, shows or hides what lies outside the frame.
 - Under options you can turn on the grid, the safe areas (93% action, 90% title), the level and the sun compass.
@@ -45,7 +46,14 @@ Tap the shutter to save a shot with its camera, lens, focal length, angle of vie
 - _Export image with lens data_ makes a picture with a caption.
 - _Shot list as PDF_ makes an A4 document of the whole list.
 
-**Shots stay on your phone.** ShootSpot never uploads them and other members never see them. They leave the phone only when you export them. If you delete the app, they are gone.
+**Shots stay on your phone.** ShootSpot never uploads them and other members never see them. They leave the phone only when you export them. They stay on the phone when you sign out or delete your account. Deleting the app removes them.
+
+## Open it faster
+
+- **iPhone:** add the _Viewfinder_ or _ShootSpot_ widget to your Home Screen or Lock Screen, add the _Viewfinder_ control to Control Center (iOS 18 or later), or say "Open the ShootSpot viewfinder" to Siri.
+- **Android:** add the _Viewfinder_ or _ShootSpot_ widget, add the _Viewfinder_ tile to Quick Settings, or long-press the app icon.
+
+On iPhone, the Dynamic Island and the Lock Screen show your shot list, camera and lens after the first shot, until you close the viewfinder. Tap to go straight back. They never show your photos.
 
 ## Where the data comes from
 

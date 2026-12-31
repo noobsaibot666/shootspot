@@ -118,6 +118,16 @@ export function snapFocal(lens: KitLens | undefined, mm: number): number {
   );
 }
 
+/** Next (1) or previous (-1) lens; a zoom moves by 10%, but always by at least 1 mm. */
+export function stepFocal(lens: KitLens, focal: number, d: 1 | -1): number {
+  if (!lens.zoom) {
+    const list = lens.mm ?? [];
+    return list[list.indexOf(focal) + d] ?? focal;
+  }
+  const by = Math.max(1, Math.round(focal * 0.1));
+  return snapFocal(lens, Math.round(focal) + d * by);
+}
+
 const firstKit = newKit('My kit');
 const DEFAULTS: FinderState = {
   kits: [firstKit],

@@ -14,6 +14,40 @@ public class PublishActivityModule: Module {
       await PublishActivities.sync(
         draftId: draftId, title: title, phase: phase, recordId: recordId, photoUri: photoUri)
     }
+
+    // Viewfinder session (src/finder/session.ts; views in targets/widget/ViewfinderActivity.swift).
+    // One left over from an app that was closed by the system ends with the next start.
+    OnCreate {
+      Task { await ViewfinderActivities.end() }
+    }
+
+    AsyncFunction("syncViewfinder") {
+      (list: String, shots: Int, camera: String, lens: String, focal: String) in
+      await ViewfinderActivities.sync(
+        .init(list: list, shots: shots, camera: camera, lens: lens, focal: focal))
+    }
+
+    AsyncFunction("endViewfinder") { () in
+      await ViewfinderActivities.end()
+    }
+  }
+}
+
+enum ViewfinderActivities {
+  static func sync(_ state: ViewfinderActivityAttributes.ContentState) async {
+    let content = ActivityContent(state: state, staleDate: .now + 2 * 3600)
+    if let activity = Activity<ViewfinderActivityAttributes>.activities.first {
+      await activity.update(content)
+    } else if ActivityAuthorizationInfo().areActivitiesEnabled {
+      _ = try? Activity.request(
+        attributes: ViewfinderActivityAttributes(), content: content, pushType: nil)
+    }
+  }
+
+  static func end() async {
+    for activity in Activity<ViewfinderActivityAttributes>.activities {
+      await activity.end(nil, dismissalPolicy: .immediate)
+    }
   }
 }
 

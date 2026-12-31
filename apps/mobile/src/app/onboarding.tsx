@@ -200,7 +200,7 @@ function Toggle(props: { value: boolean; onChange(v: boolean): void; label: stri
       onPress={() => props.onChange(!props.value)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}
     >
-      <Switch value={props.value} onValueChange={props.onChange} />
+      <Switch value={props.value} onValueChange={props.onChange} style={{ alignSelf: 'center' }} />
       <Text style={{ color: t.ink, fontSize: 15, flex: 1 }}>{props.label}</Text>
     </Pressable>
   );

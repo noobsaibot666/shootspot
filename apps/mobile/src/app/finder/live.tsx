@@ -9,12 +9,14 @@ import {
   viewTan,
 } from '@shootspot/shared/gear';
 import { Image } from 'expo-image';
+import { useKeepAwake } from 'expo-keep-awake';
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  AppState,
   PanResponder,
   Pressable,
   ScrollView,
@@ -32,7 +34,7 @@ import {
   type CameraOrientation,
   type CameraRef,
 } from 'react-native-vision-camera';
-import { Grid, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
+import { FocusSquare, Grid, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
 import { iconRotation, isSideways } from '../../capture/crop';
 import { toFileUri } from '../../capture/process';
 import { ScoutCompassOverlay } from '../../capture/scout-compass';
@@ -43,7 +45,8 @@ import { FocalStrip } from '../../finder/focal';
 import { LiveLook } from '../../finder/live-look';
 import { deleteLook, importLook, loadLook, lookName } from '../../finder/looks';
 import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
-import { addShot, currentList, shotPhoto, useShots } from '../../finder/shots';
+import { endSession, sessionRunning, syncSession } from '../../finder/session';
+import { addShot, currentList, getShots, shotPhoto, useShots } from '../../finder/shots';
 import {
   activeKit,
   activeLens,
@@ -51,6 +54,7 @@ import {
   mm,
   setFinder,
   snapFocal,
+  stepFocal,
   useFinder,
 } from '../../finder/store';
 import { haptics } from '../../lib/device';
@@ -66,6 +70,8 @@ const MAX_TEXT = 1.3;
 /** Share of the live image the frame takes when the surroundings are shown. */
 const SURROUND_FILL = 0.84;
 const EV_PER_POINT = 1 / 120;
+/** The camera returns to continuous focus by itself after 5 s; the square goes with it. */
+const FOCUS_SHOWN = 5000;
 /** Action and title safe areas, as a share of the frame (SMPTE ST 2046-1). */
 const SAFE_AREAS = [0.93, 0.9];
 
@@ -81,9 +87,16 @@ export default function LiveFinder() {
     <AlwaysDark.Provider value>
       {/* Only while in front: the kit and list screens over it follow the system theme. */}
       {focused ? <StatusBar style="light" /> : null}
+      {focused && hasPermission ? <KeepAwake /> : null}
       {hasPermission ? <Finder /> : <CameraPermission />}
     </AlwaysDark.Provider>
   );
+}
+
+/** Framing takes time without touching the screen, so the phone must not lock meanwhile. */
+function KeepAwake() {
+  useKeepAwake('viewfinder', { suppressDeactivateWarnings: true });
+  return null;
 }
 
 function Finder() {
@@ -105,6 +118,7 @@ function Finder() {
 
   const [phone, setPhone] = useState<PhoneView | null>(null);
   const [exposure, setExposure] = useState(0);
+  const [focus, setFocus] = useState<{ x: number; y: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const blink = useRef(new Animated.Value(0)).current;
   const [message, setMessage] = useState<string | null>(null);
@@ -124,6 +138,15 @@ function Finder() {
     const id = setTimeout(() => setMessage(null), 3500);
     return () => clearTimeout(id);
   }, [message]);
+
+  // Restarts while the brightness is dragged, so the square stays until the finger rests.
+  useEffect(() => {
+    if (!focus) return;
+    const id = setTimeout(() => setFocus(null), FOCUS_SHOWN);
+    return () => clearTimeout(id);
+  }, [focus, exposure]);
+  // After a lens change or a turn the square would mark a different spot.
+  useEffect(() => setFocus(null), [finder.focal, finder.surround, finder.ratio, orientation]);
 
   const lookId = finder.look?.id;
   const table = useMemo(() => (lookId ? loadLook(lookId) : null), [lookId]);
@@ -159,14 +182,10 @@ function Finder() {
   const evMin = device?.supportsExposureBias ? device.minExposureBias : 0;
   const evMax = device?.supportsExposureBias ? device.maxExposureBias : 0;
 
-  /** Next or previous prime; a zoom moves by 10%. */
   const step = (d: 1 | -1) => {
     if (!lens) return;
-    const list = lens.mm ?? [];
-    const next = lens.zoom
-      ? Math.round(finder.focal * (d > 0 ? 1.1 : 1 / 1.1))
-      : list[list.indexOf(finder.focal) + d];
-    if (!next) return;
+    const next = stepFocal(lens, finder.focal, d);
+    if (next === finder.focal) return;
     haptics.selection();
     setFinder({ focal: next });
   };
@@ -224,12 +243,40 @@ function Finder() {
           if (Math.abs(right) > 40) latest.current.step(right < 0 ? 1 : -1);
         } else if (!kind) {
           const { locationX: x, locationY: y } = e.nativeEvent;
+          setFocus({ x, y });
           setExposure(0);
           void cameraRef.current?.focusTo({ x, y }).catch(() => {});
           haptics.selection();
         }
       },
     });
+  }, []);
+
+  // Dynamic Island and Lock Screen (iOS): from the first shot until the viewfinder is closed.
+  const mounted = useRef(true);
+  const session = () => {
+    const l = currentList(getShots());
+    syncSession({
+      list: l.name,
+      shots: l.shotIds.length,
+      camera: kit.camera.name,
+      lens: lens?.name ?? '',
+      focal: `${mm(finder.focal)} mm`,
+    });
+  };
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  useEffect(() => {
+    mounted.current = true;
+    // It is only seen outside the app, so leaving is early enough to catch up with the lens.
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active' && sessionRunning()) sessionRef.current();
+    });
+    return () => {
+      mounted.current = false;
+      sub.remove();
+      endSession();
+    };
   }, []);
 
   async function shoot() {
@@ -271,6 +318,7 @@ function Finder() {
         },
         uri,
       );
+      if (mounted.current) sessionRef.current();
     } catch {
       setMessage('Could not save the shot. Try again.');
     } finally {
@@ -305,6 +353,7 @@ function Finder() {
     `${tanToDeg(view.x).toFixed(1)}° × ${tanToDeg(view.y).toFixed(1)}°`,
     `${Math.round(fullFrameEquivalent(view))} mm FF`,
   ].join('  ·  ');
+  const ev = Math.round(exposure * 10) / 10;
   const note = placed?.tooWide
     ? 'Wider than this phone sees. The frame goes past the image.'
     : placed?.tooLong
@@ -406,6 +455,17 @@ function Finder() {
             solid={!finder.surround}
           />
         ) : null}
+        {focus ? (
+          // Over the mask, which would dim it; the tap was measured inside the live image.
+          <FocusSquare
+            at={{
+              x: focus.x + (screenW - live.width) / 2,
+              y: focus.y + (boxH - live.height) / 2,
+            }}
+            exposure={exposure}
+            turn={iconRotation(orientation)}
+          />
+        ) : null}
         <Upright orientation={orientation} box={{ width: screenW, height: boxH }}>
           {prefs.level ? (
             <View style={styles.level}>
@@ -413,6 +473,15 @@ function Finder() {
             </View>
           ) : null}
           <View style={styles.noteWrap}>
+            {ev !== 0 ? (
+              <Text
+                accessibilityLabel={`Brightness ${ev.toFixed(1)}. Tap the image to reset`}
+                maxFontSizeMultiplier={MAX_TEXT}
+                style={[styles.readoutText, styles.note]}
+              >
+                {`${ev > 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)} EV`}
+              </Text>
+            ) : null}
             {note || message ? (
               <Text
                 accessibilityLiveRegion="polite"
@@ -578,7 +647,8 @@ function Finder() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.looks}
         >
-          {[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS, ...finder.looks].map((l) => (
+          {/* Own looks first: at the end of the row they would start out of sight. */}
+          {[{ id: null, name: 'No look' }, ...finder.looks, ...BUILT_IN_LOOKS].map((l) => (
             <Chip
               key={l.id ?? 'none'}
               label={l.name}

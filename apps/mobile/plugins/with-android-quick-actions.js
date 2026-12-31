@@ -1,6 +1,6 @@
 // Android quick actions (D-40), the counterpart of the iOS widgets, controls and Siri phrases:
-// home-screen widgets (Scout, Nearby, both), Quick Settings tiles (Scout, Nearby) and app
-// shortcuts (long-press the icon). All open shootspot://quick/<scout|nearby>.
+// home-screen widgets (Scout, Viewfinder, Nearby, all three), Quick Settings tiles and app
+// shortcuts (long-press the icon). All open shootspot://quick/<scout|viewfinder|nearby>.
 // Copies native/android/ (Kotlin + resources) into the generated project and registers the
 // widgets, tiles and shortcuts in the manifest. The generated android/ folder is never edited.
 const fs = require('node:fs');
@@ -9,11 +9,13 @@ const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins')
 
 const WIDGETS = [
   ['.quick.ScoutWidget', '@string/quick_scout', '@xml/quick_widget_scout'],
+  ['.quick.ViewfinderWidget', '@string/quick_viewfinder', '@xml/quick_widget_viewfinder'],
   ['.quick.NearbyWidget', '@string/quick_nearby', '@xml/quick_widget_nearby'],
   ['.quick.QuickActionsWidget', 'ShootSpot', '@xml/quick_widget_both'],
 ];
 const TILES = [
   ['.quick.ScoutTile', '@string/quick_scout_long', '@drawable/quick_camera'],
+  ['.quick.ViewfinderTile', '@string/quick_viewfinder', '@drawable/quick_viewfinder'],
   ['.quick.NearbyTile', '@string/quick_nearby_long', '@drawable/quick_pin'],
 ];
 

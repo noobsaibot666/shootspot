@@ -4,12 +4,20 @@
   <string name="quick_scout">Scout</string>
   <string name="quick_scout_sub">Photograph a spot</string>
   <string name="quick_scout_long">Scout a location</string>
+  <string name="quick_viewfinder">Viewfinder</string>
+  <string name="quick_viewfinder_sub">Frame a shot</string>
+  <string name="quick_viewfinder_long">Open the viewfinder</string>
   <string name="quick_nearby">Nearby</string>
   <string name="quick_nearby_sub">Locations around you</string>
   <string name="quick_nearby_long">Locations nearby</string>
+  <!-- For the three narrow tiles of the 4x2 widget. -->
+  <string name="quick_scout_short">New spot</string>
+  <string name="quick_viewfinder_short">Frame a shot</string>
+  <string name="quick_nearby_short">Around you</string>
   <string name="quick_widget_scout">Open the camera to photograph a new location.</string>
+  <string name="quick_widget_viewfinder">Frame a shot with your camera and lenses.</string>
   <string name="quick_widget_nearby">See the locations around where you are.</string>
-  <string name="quick_widget_both">Scout a new location or see what\'s nearby.</string>
+  <string name="quick_widget_both">Scout a location, frame a shot or see what\'s nearby.</string>
 
   <color name="quick_canvas">#FFFFFF</color>
   <color name="quick_surface">#F3F3F3</color>

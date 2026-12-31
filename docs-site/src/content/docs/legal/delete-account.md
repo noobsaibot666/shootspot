@@ -20,4 +20,5 @@ Email [hello@expose-u.com](mailto:hello@expose-u.com?subject=Delete%20my%20accou
 
 - **Deleted:** your account and email, your profile, projects and likes, and the link between you and the locations you published. Your name is removed from those locations.
 - **Kept anonymously:** the locations and photos you published, with no link to you.
+- **On your phone:** shots saved in the _Viewfinder_ were never uploaded and stay on the phone. Delete the app to remove them.
 - **Backups:** expire within 35 days.

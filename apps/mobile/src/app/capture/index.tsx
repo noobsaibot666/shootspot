@@ -30,6 +30,7 @@ import {
 } from 'react-native-vision-camera';
 import {
   ExposureReadout,
+  FocusSquare,
   FramingSwitch,
   Grid,
   HistogramSource,
@@ -511,35 +512,6 @@ function CropMask({
           { left: crop.left, top: crop.top, width: crop.width, height: crop.height },
         ]}
       />
-    </View>
-  );
-}
-
-/** Focus square with a sun marker that moves with exposure. */
-function FocusSquare({ at, exposure }: { at: { x: number; y: number }; exposure: number }) {
-  const size = 68;
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: at.x - size / 2,
-        top: at.y - size / 2,
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}
-    >
-      <View style={{ width: size, height: size, borderWidth: 1, borderColor: c.accent }} />
-      <View style={{ marginLeft: 6, height: size, justifyContent: 'center' }}>
-        <Icon
-          name="sun.fill"
-          size={14}
-          color={c.accent}
-          style={{
-            transform: [{ translateY: Math.max(-size / 2, Math.min(size / 2, -exposure * 20)) }],
-          }}
-        />
-      </View>
     </View>
   );
 }

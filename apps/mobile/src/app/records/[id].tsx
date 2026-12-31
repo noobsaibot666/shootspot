@@ -961,6 +961,7 @@ function OwnerControls(props: {
         <Body muted>{attributed ? 'Your name is shown.' : 'Anonymous to others.'}</Body>
         <Switch
           value={attributed}
+          style={{ alignSelf: 'center' }}
           accessibilityLabel="Show my name on this location"
           onValueChange={(on) =>
             on

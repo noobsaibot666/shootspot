@@ -52,6 +52,45 @@ export function useCameraPrefs(): [CameraPrefs, (next: Partial<CameraPrefs>) => 
 
 // MARK: - Framing (16:9 · 1:1), top left
 
+/**
+ * Focus square with a sun marker that moves with exposure. `turn` rotates it (degrees) for a
+ * phone held sideways, so the marker moves the way the finger does.
+ */
+export function FocusSquare(props: {
+  at: { x: number; y: number };
+  exposure: number;
+  turn?: number;
+}) {
+  const size = 68;
+  const travel = size / 2;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: props.at.x - size / 2,
+        top: props.at.y - size / 2,
+        width: size,
+        height: size,
+        borderWidth: 1,
+        borderColor: c.accent,
+        transform: [{ rotate: `${props.turn ?? 0}deg` }],
+      }}
+    >
+      <View style={{ position: 'absolute', left: size + 5, top: size / 2 - 8 }}>
+        <Icon
+          name="sun.fill"
+          size={14}
+          color={c.accent}
+          style={{
+            transform: [{ translateY: Math.max(-travel, Math.min(travel, -props.exposure * 20)) }],
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export function FramingSwitch(props: {
   framing: Framing;
   onChange(f: Framing): void;

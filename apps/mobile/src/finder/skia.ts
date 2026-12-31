@@ -3,11 +3,11 @@ import {
   AlphaType,
   ColorType,
   FilterMode,
+  FontWeight,
   ImageFormat,
   MipmapMode,
   Skia,
   TileMode,
-  matchFont,
   type SkImage,
 } from '@shopify/react-native-skia';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -133,19 +133,21 @@ export async function captionedImage(
     Skia.XYWHRect((width - w) / 2, (height - h) / 2, w, h),
     Skia.Paint(),
   );
-  const fontFamily = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
-  const strong = matchFont({ fontFamily, fontSize: size, fontWeight: 'bold' });
-  const regular = matchFont({ fontFamily, fontSize: size });
-  const ink = Skia.Paint();
-  ink.setAntiAlias(true);
+  // A paragraph, not plain text: it finds a font for every script and emoji in the title.
+  const fontFamilies = [Platform.select({ ios: 'Helvetica', default: 'sans-serif' })];
   lines.forEach((line, i) => {
-    const font = i === 0 ? strong : regular;
-    ink.setColor(Skia.Color(i === 0 ? '#FFFFFF' : '#B4B4B4'));
-    let text = line;
-    while (text.length > 4 && font.measureText(text).width > width - pad * 2) {
-      text = `${text.replace(/…$/, '').slice(0, -1)}…`;
-    }
-    canvas.drawText(text, pad, height + pad + size + i * lead, ink, font);
+    const text = Skia.ParagraphBuilder.Make({ maxLines: 1, ellipsis: '…' })
+      .pushStyle({
+        color: Skia.Color(i === 0 ? '#FFFFFF' : '#B4B4B4'),
+        fontFamilies,
+        fontSize: size,
+        fontStyle: { weight: i === 0 ? FontWeight.Bold : FontWeight.Normal },
+      })
+      .addText(line)
+      .build();
+    text.layout(width - pad * 2);
+    const baseline = text.getLineMetrics()[0]?.baseline ?? size;
+    text.paint(canvas, pad, height + pad + size + i * lead - baseline);
   });
   surface.flush();
   return saveJpeg(surface.makeImageSnapshot().makeNonTextureImage()!, name);

@@ -442,6 +442,7 @@ function Agreement(props: { value: boolean; onChange(v: boolean): void }) {
       <Switch
         value={props.value}
         onValueChange={props.onChange}
+        style={{ alignSelf: 'center' }}
         accessibilityLabel="I'm 18 or older and agree to the Terms of use and the Privacy notice"
       />
       <Text style={[type.caption, { color: t.muted, flex: 1 }]}>

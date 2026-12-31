@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ShootSpot 4x2 widget: Scout (filled) and Nearby side by side (as the iOS medium widget). -->
+<!-- ShootSpot 4x2 widget: Scout (filled), Viewfinder and Nearby side by side (as the iOS medium widget). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
@@ -38,12 +38,11 @@
       android:id="@+id/quick_scout"
       android:layout_width="0dp"
       android:layout_height="match_parent"
-      android:layout_marginEnd="5dp"
       android:layout_weight="1"
       android:background="@drawable/quick_tile_filled"
       android:contentDescription="@string/quick_scout_long"
       android:orientation="vertical"
-      android:padding="12dp">
+      android:padding="10dp">
       <ImageView
         android:layout_width="22dp"
         android:layout_height="22dp"
@@ -55,19 +54,66 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
       <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="21dp"
+        android:autoSizeMaxTextSize="15sp"
+        android:autoSizeMinTextSize="9sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center_vertical"
+        android:maxLines="1"
         android:text="@string/quick_scout"
         android:textColor="@color/quick_on_ink"
-        android:textSize="17sp"
         android:textStyle="bold" />
       <TextView
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:alpha="0.7"
+        android:ellipsize="end"
         android:maxLines="1"
-        android:text="@string/quick_scout_sub"
+        android:text="@string/quick_scout_short"
         android:textColor="@color/quick_on_ink"
+        android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/quick_viewfinder"
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_marginStart="8dp"
+      android:layout_weight="1"
+      android:background="@drawable/quick_tile_plain"
+      android:contentDescription="@string/quick_viewfinder_long"
+      android:orientation="vertical"
+      android:padding="10dp">
+      <ImageView
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/quick_viewfinder"
+        android:tint="@color/quick_ink" />
+      <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="21dp"
+        android:autoSizeMaxTextSize="15sp"
+        android:autoSizeMinTextSize="9sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:text="@string/quick_viewfinder"
+        android:textColor="@color/quick_ink"
+        android:textStyle="bold" />
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:alpha="0.7"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/quick_viewfinder_short"
+        android:textColor="@color/quick_ink"
         android:textSize="11sp" />
     </LinearLayout>
 
@@ -75,12 +121,12 @@
       android:id="@+id/quick_nearby"
       android:layout_width="0dp"
       android:layout_height="match_parent"
-      android:layout_marginStart="5dp"
+      android:layout_marginStart="8dp"
       android:layout_weight="1"
       android:background="@drawable/quick_tile_plain"
       android:contentDescription="@string/quick_nearby_long"
       android:orientation="vertical"
-      android:padding="12dp">
+      android:padding="10dp">
       <ImageView
         android:layout_width="22dp"
         android:layout_height="22dp"
@@ -92,18 +138,23 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
       <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="21dp"
+        android:autoSizeMaxTextSize="15sp"
+        android:autoSizeMinTextSize="9sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center_vertical"
+        android:maxLines="1"
         android:text="@string/quick_nearby"
         android:textColor="@color/quick_ink"
-        android:textSize="17sp"
         android:textStyle="bold" />
       <TextView
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:alpha="0.7"
+        android:ellipsize="end"
         android:maxLines="1"
-        android:text="@string/quick_nearby_sub"
+        android:text="@string/quick_nearby_short"
         android:textColor="@color/quick_ink"
         android:textSize="11sp" />
     </LinearLayout>

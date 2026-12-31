@@ -15,6 +15,18 @@
   </shortcut>
   <shortcut
     android:enabled="true"
+    android:icon="@drawable/quick_shortcut_viewfinder"
+    android:shortcutId="viewfinder"
+    android:shortcutLongLabel="@string/quick_viewfinder_long"
+    android:shortcutShortLabel="@string/quick_viewfinder">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:data="shootspot://quick/viewfinder"
+      android:targetClass="com.shootspot.app.MainActivity"
+      android:targetPackage="com.shootspot.app" />
+  </shortcut>
+  <shortcut
+    android:enabled="true"
     android:icon="@drawable/quick_shortcut_nearby"
     android:shortcutId="nearby"
     android:shortcutLongLabel="@string/quick_nearby_long"

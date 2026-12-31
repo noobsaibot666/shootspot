@@ -4,20 +4,24 @@ import WidgetKit
 // Quick-action widgets. They show no data: each tap opens the app on a quick-action route
 // (QuickRoute in _shared/QuickIntents.swift), so they need no sign-in or location of their own.
 //   Scout   — small + Lock Screen circle: straight to the camera.
+//   Viewfinder — small + Lock Screen circle: the director's viewfinder with your kit.
 //   Nearby  — small + Lock Screen circle: the Feed around where you are.
-//   ShootSpot — medium: both buttons.
-// Controls (iOS 18+) put the same two actions in Control Center, on the Lock Screen and on the
+//   ShootSpot — medium: all three buttons.
+// Controls (iOS 18+) put the same three actions in Control Center, on the Lock Screen and on the
 // Action button.
 
 @main
 struct ShootSpotWidgets: WidgetBundle {
   var body: some Widget {
     ScoutWidget()
+    ViewfinderWidget()
     NearbyWidget()
     QuickActionsWidget()
     PublishLiveActivity()
+    ViewfinderLiveActivity()
     if #available(iOS 18.0, *) {
       ScoutControl()
+      ViewfinderControl()
       NearbyControl()
     }
   }
@@ -44,14 +48,50 @@ struct QuickProvider: TimelineProvider {
 // MARK: - Actions
 
 enum QuickAction {
-  case scout, nearby
+  case scout, viewfinder, nearby
 
-  var url: URL { self == .scout ? QuickRoute.scout : QuickRoute.nearby }
-  var title: String { self == .scout ? "Scout" : "Nearby" }
-  var subtitle: String { self == .scout ? "Photograph a spot" : "Locations around you" }
-  var symbol: String { self == .scout ? "camera.fill" : "mappin.and.ellipse" }
+  var url: URL {
+    switch self {
+    case .scout: QuickRoute.scout
+    case .viewfinder: QuickRoute.viewfinder
+    case .nearby: QuickRoute.nearby
+    }
+  }
+  var title: String {
+    switch self {
+    case .scout: "Scout"
+    case .viewfinder: "Viewfinder"
+    case .nearby: "Nearby"
+    }
+  }
+  var subtitle: String {
+    switch self {
+    case .scout: "Photograph a spot"
+    case .viewfinder: "Frame a shot"
+    case .nearby: "Locations around you"
+    }
+  }
+  /// For the three narrow tiles of the medium widget.
+  var short: String {
+    switch self {
+    case .scout: "New spot"
+    case .viewfinder: "Frame a shot"
+    case .nearby: "Around you"
+    }
+  }
+  var symbol: String {
+    switch self {
+    case .scout: "camera.fill"
+    case .viewfinder: "viewfinder"
+    case .nearby: "mappin.and.ellipse"
+    }
+  }
   var accessibility: String {
-    self == .scout ? "Scout a location with the camera" : "Show locations nearby"
+    switch self {
+    case .scout: "Scout a location with the camera"
+    case .viewfinder: "Open the viewfinder with your camera and lenses"
+    case .nearby: "Show locations nearby"
+    }
   }
 }
 
@@ -64,6 +104,17 @@ struct ScoutWidget: Widget {
     }
     .configurationDisplayName("Scout")
     .description("Open the camera to photograph a new location.")
+    .supportedFamilies([.systemSmall, .accessoryCircular])
+  }
+}
+
+struct ViewfinderWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "ShootSpotViewfinder", provider: QuickProvider()) { _ in
+      SingleActionView(action: .viewfinder)
+    }
+    .configurationDisplayName("Viewfinder")
+    .description("Frame a shot with your camera and lenses.")
     .supportedFamilies([.systemSmall, .accessoryCircular])
   }
 }
@@ -85,7 +136,7 @@ struct QuickActionsWidget: Widget {
       QuickActionsView()
     }
     .configurationDisplayName("ShootSpot")
-    .description("Scout a new location or see what's nearby.")
+    .description("Scout a location, frame a shot or see what's nearby.")
     .supportedFamilies([.systemMedium])
   }
 }
@@ -152,8 +203,9 @@ struct QuickActionsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       BrandHeader()
-      HStack(spacing: 10) {
+      HStack(spacing: 8) {
         ActionTile(action: .scout, filled: true)
+        ActionTile(action: .viewfinder, filled: false)
         ActionTile(action: .nearby, filled: false)
       }
     }
@@ -173,14 +225,17 @@ struct ActionTile: View {
           .font(.system(size: 22, weight: .semibold))
         Spacer(minLength: 0)
         Text(action.title)
-          .font(.system(size: 17, weight: .bold))
-        Text(action.subtitle)
+          .font(.system(size: 14, weight: .bold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Text(action.short)
           .font(.system(size: 11))
           .opacity(0.7)
           .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
       .foregroundStyle(filled ? Color("onInk") : Color("ink"))
-      .padding(12)
+      .padding(10)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       .background(
         RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -217,6 +272,19 @@ struct ScoutControl: ControlWidget {
     }
     .displayName("Scout a location")
     .description("Open the ShootSpot camera.")
+  }
+}
+
+@available(iOS 18.0, *)
+struct ViewfinderControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "com.exposeu.shootspot.control.viewfinder") {
+      ControlWidgetButton(action: ViewfinderIntent()) {
+        Label("Viewfinder", systemImage: "viewfinder")
+      }
+    }
+    .displayName("Viewfinder")
+    .description("Frame a shot with your camera and lenses.")
   }
 }
 

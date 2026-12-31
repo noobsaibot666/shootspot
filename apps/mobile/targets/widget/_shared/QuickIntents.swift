@@ -7,6 +7,7 @@ import Foundation
 
 enum QuickRoute {
   static let scout = URL(string: "shootspot://quick/scout")!
+  static let viewfinder = URL(string: "shootspot://quick/viewfinder")!
   static let nearby = URL(string: "shootspot://quick/nearby")!
 }
 
@@ -19,6 +20,18 @@ struct ScoutIntent: AppIntent {
 
   func perform() async throws -> some IntentResult & OpensIntent {
     .result(opensIntent: OpenURLIntent(QuickRoute.scout))
+  }
+}
+
+@available(iOS 18.0, *)
+struct ViewfinderIntent: AppIntent {
+  static let title: LocalizedStringResource = "Open the viewfinder"
+  static let description = IntentDescription(
+    "Opens the ShootSpot viewfinder with your camera and lenses.")
+  static let openAppWhenRun: Bool = true
+
+  func perform() async throws -> some IntentResult & OpensIntent {
+    .result(opensIntent: OpenURLIntent(QuickRoute.viewfinder))
   }
 }
 
