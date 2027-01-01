@@ -80,15 +80,7 @@ export function FrameMask(props: {
       <View style={[mask, { right: 0, width: Math.max(0, left), top, height }]} />
       <View style={[styles.frame, { left, top, width, height }]} />
       {props.others.map((o) => (
-        <View key={o.focal} style={[styles.other, rect(o.frame)]}>
-          {/* The wider lens on the left, the longer one on the right: the tags never collide. */}
-          <Text
-            allowFontScaling={false}
-            style={[styles.tag, o.frame.width > width ? { left: 4 } : { right: 4 }]}
-          >
-            {mm(o.focal)} mm
-          </Text>
-        </View>
+        <View key={o.focal} style={[styles.other, rect(o.frame)]} />
       ))}
       {props.safeAreas
         ? SAFE_AREAS.map((k) => (
@@ -100,6 +92,45 @@ export function FrameMask(props: {
       </View>
     </View>
   );
+}
+
+const TAG = 30;
+
+/** Buttons on the neighbouring frames of `FrameMask`: a tap puts that lens on. */
+export function LensTags(props: {
+  box: Size;
+  frame: Size;
+  others: { focal: number; frame: Size }[];
+  onPick(focal: number): void;
+}) {
+  const { box } = props;
+  return props.others.map((o) => {
+    // The wider lens on the left, the longer one on the right: the tags never collide.
+    const wider = o.frame.width > props.frame.width;
+    const side = Math.max(6, (box.width - o.frame.width) / 2 + 10);
+    const bottom = Math.max(4, (box.height - o.frame.height) / 2 - TAG / 2);
+    return (
+      <Pressable
+        key={o.focal}
+        accessibilityRole="button"
+        accessibilityLabel={`Change to ${mm(o.focal)} millimetres, ${wider ? 'wider' : 'longer'}`}
+        hitSlop={8}
+        onPress={() => props.onPick(o.focal)}
+        style={({ pressed }) => [
+          styles.tag,
+          { bottom },
+          wider ? { left: side } : { right: side },
+          pressed && { opacity: 0.6 },
+        ]}
+      >
+        {wider ? <Icon name="back" size={12} color={c.control} /> : null}
+        <Text allowFontScaling={false} style={styles.tagText}>
+          {mm(o.focal)} mm
+        </Text>
+        {wider ? null : <Icon name="forward" size={12} color={c.control} />}
+      </Pressable>
+    );
+  });
 }
 
 /** Corner marks, centre cross and composition lines: light over a dark edge, for any image. */
@@ -145,40 +176,53 @@ const FrameLines = memo(function FrameLines(props: {
   );
 });
 
-/** ‹ 35 mm ›: arrows change the lens, the number opens every focal length. */
+/** ‹ 32 | 35 mm | 40 ›: the buttons name the lens they change to, the number opens them all. */
 export function Stepper(props: {
   focal: number;
   detail: string;
-  atStart: boolean;
-  atEnd: boolean;
+  /** What the buttons change to; the same as `focal` at the end of the set. */
+  wider: number;
+  longer: number;
   wide?: boolean;
   onStep(d: 1 | -1): void;
   onPress(): void;
 }) {
-  const arrow = (d: 1 | -1, off: boolean) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={d === 1 ? 'Longer lens' : 'Wider lens'}
-      accessibilityState={{ disabled: off }}
-      disabled={off}
-      onPress={() => props.onStep(d)}
-      style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.6 }]}
-    >
+  const arrow = (d: 1 | -1, to: number) => {
+    const off = to === props.focal;
+    const icon = (
       <Icon
         name={d === 1 ? 'forward' : 'back'}
-        size={24}
+        size={14}
         color={off ? 'rgba(255,255,255,0.25)' : c.control}
       />
-    </Pressable>
-  );
+    );
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${d === 1 ? 'Longer' : 'Wider'} lens${off ? '' : `, ${mm(to)} millimetres`}`}
+        accessibilityState={{ disabled: off }}
+        disabled={off}
+        onPress={() => props.onStep(d)}
+        style={({ pressed }) => [styles.arrow, pressed && { opacity: 0.6 }]}
+      >
+        {d === -1 ? icon : null}
+        {off ? null : (
+          <Text numberOfLines={1} allowFontScaling={false} style={styles.arrowText}>
+            {mm(to)}
+          </Text>
+        )}
+        {d === 1 ? icon : null}
+      </Pressable>
+    );
+  };
   return (
     <View style={styles.stepper}>
-      {arrow(-1, props.atStart)}
+      {arrow(-1, props.wider)}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${mm(props.focal)} millimetres. Choose a focal length`}
         onPress={props.onPress}
-        style={[styles.focal, { width: props.wide ? 200 : 124 }]}
+        style={[styles.focal, { width: props.wide ? 190 : 112 }]}
       >
         <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.focalText}>
           {mm(props.focal)} mm
@@ -192,7 +236,7 @@ export function Stepper(props: {
           {props.detail}
         </Text>
       </Pressable>
-      {arrow(1, props.atEnd)}
+      {arrow(1, props.longer)}
     </View>
   );
 }
@@ -293,23 +337,40 @@ const styles = StyleSheet.create({
   },
   tag: {
     position: 'absolute',
-    bottom: 3,
-    color: c.control,
-    fontSize: 11,
-    fontFamily: font.mono,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 4,
-    overflow: 'hidden',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
+    height: TAG,
+    borderRadius: TAG / 2,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
+  tagText: { color: c.control, fontSize: 12, fontWeight: '600', fontFamily: font.mono },
   safe: {
     position: 'absolute',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.controlMuted,
   },
   stepper: { flexDirection: 'row', alignItems: 'center' },
-  arrow: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
+  arrow: {
+    width: 62,
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
+    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  arrowText: {
+    color: c.control,
+    fontSize: 14,
+    fontWeight: '600',
+    fontFamily: font.mono,
+    fontVariant: ['tabular-nums'],
+  },
   focal: { height: 52, alignItems: 'center', justifyContent: 'center' },
   focalText: {
     color: c.control,

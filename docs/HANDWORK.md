@@ -261,6 +261,7 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
   - [ ] Switch **Composition lines** (thirds, golden, spiral), **Centre cross** and **Level** on and off: each must appear and disappear at once.
   - [ ] Phone sideways: open camera, lens, character, frame, look and options. Everything must read the way you hold the phone. Then open _My kit_, a shot list and a shot from there: the whole screen must turn with you, and turn back when you return upright.
   - [ ] **Stability:** leave **Character → Anamorphic** on for five minutes while you frame shots. In build 25 this closed the app after about half a minute.
+  - [ ] **Changing lenses** (after build 26): is it clear at first sight? Try the numbered buttons beside the focal length, the tags on the thin frames in Compare, and swiping.
   - [ ] **Compare / Through lens** (top right, phone sideways): in Compare the scene stands still while the arrows change the frame; in Through lens the frame fills the screen. Is the difference between lenses clear now?
   - [ ] Tap **Lens** and pick spherical, anamorphic, primes and zooms. Tap **Character** and try Vintage and Anamorphic with a lamp in the picture (Anamorphic draws a blue streak). Say if it is too strong, too weak, or stutters.
   - [ ] Take a shot: allow photo access, then find it in the camera roll. The character must look the same in the photo as on the screen.

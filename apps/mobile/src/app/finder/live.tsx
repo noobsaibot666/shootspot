@@ -46,6 +46,7 @@ import { isSoft, readPhoneView, type PhoneView } from '../../finder/optics';
 import { Panel, type PanelName } from '../../finder/panels';
 import {
   FrameMask,
+  LensTags,
   MAX_TEXT,
   ModeSwitch,
   RoundButton,
@@ -257,13 +258,12 @@ function Finder() {
   const evMin = device?.supportsExposureBias ? device.minExposureBias : 0;
   const evMax = device?.supportsExposureBias ? device.maxExposureBias : 0;
 
-  const step = (d: 1 | -1) => {
-    if (!lens) return;
-    const next = stepFocal(lens, finder.focal, d);
-    if (next === finder.focal) return;
+  const pick = (focal: number) => {
+    if (focal === finder.focal) return;
     haptics.selection();
-    setFinder({ focal: next });
+    setFinder({ focal, lensTried: true });
   };
+  const step = (d: 1 | -1) => pick(d === 1 ? longer : wider);
 
   // Created once and reads the latest values from a ref (see the camera screen: rebuilding it
   // mid-gesture made drags jump).
@@ -473,8 +473,8 @@ function Finder() {
       focal={finder.focal}
       detail={sideways ? angle : `${angle} · ${Math.round(fullFrameEquivalent(view))} mm FF`}
       wide={!sideways}
-      atStart={wider === finder.focal}
-      atEnd={longer === finder.focal}
+      wider={wider}
+      longer={longer}
       onStep={step}
       onPress={openLens}
     />
@@ -634,6 +634,13 @@ function Finder() {
                 {`${ev > 0 ? '+' : '−'}${Math.abs(ev).toFixed(1)} EV`}
               </Text>
             ) : null}
+            {!finder.lensTried && !message && longer !== wider ? (
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.note}>
+                {lens?.zoom
+                  ? 'Swipe sideways or pinch to zoom the lens'
+                  : 'Swipe sideways to change lens'}
+              </Text>
+            ) : null}
             {note || message ? (
               <Text
                 accessibilityLiveRegion="polite"
@@ -645,6 +652,11 @@ function Finder() {
             ) : null}
           </View>
         </Upright>
+        {frame && others.length ? (
+          <Upright touch orientation={orientation} box={stage}>
+            <LensTags box={upright} frame={frame} others={others} onPick={pick} />
+          </Upright>
+        ) : null}
         {focus ? (
           // Over the mask, which would dim it; the tap was measured inside the live image.
           <FocusSquare

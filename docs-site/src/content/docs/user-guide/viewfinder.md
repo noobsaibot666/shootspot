@@ -22,8 +22,8 @@ Some cameras say _Full sensor width assumed_. For these, only the sensor size is
 ## Frame a shot
 
 - Hold the phone sideways for the largest image, or upright. The controls and the frame turn with you.
-- Tap the arrows beside the focal length, or swipe sideways, to change to the next lens. Tap the number to see every focal length. For zooms you can also pinch.
-- **Compare** keeps the scene still: the frame gets smaller with a longer lens and larger with a wider one, and thin frames show the neighbouring lenses. With long lenses the scene steps closer so the frame stays large enough to judge.
+- **Change the lens:** the buttons on both sides of the focal length show the next wider and the next longer lens; tap one to put it on. You can also swipe sideways on the image. Tap the focal length itself to see them all. For zooms you can also pinch.
+- **Compare** keeps the scene still: the frame gets smaller with a longer lens and larger with a wider one, and thin frames show the neighbouring lenses. Tap the tag on a thin frame to change to that lens. With long lenses the scene steps closer so the frame stays large enough to judge.
 - **Through lens** fills the screen with what the lens sees.
 - Tap to focus. Drag up or down to change the brightness; the value shows on the image. Tap again to go back to normal.
 - The phone stays awake while the viewfinder is open.

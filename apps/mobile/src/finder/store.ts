@@ -77,6 +77,8 @@ export interface FinderState {
   character: CharacterId;
   /** Also save every shot to the phone's photo library. */
   cameraRoll: boolean;
+  /** The member has changed a lens from the viewfinder, so the hint how to do it can go. */
+  lensTried: boolean;
   /** Calibration factor per phone camera id. */
   calibration: Record<string, number>;
 }
@@ -175,6 +177,7 @@ const DEFAULTS: FinderState = {
   mode: 'compare',
   character: 'clean',
   cameraRoll: true,
+  lensTried: false,
   calibration: {},
 };
 
