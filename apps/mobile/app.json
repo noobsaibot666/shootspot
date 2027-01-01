@@ -10,7 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.exposeu.shootspot",
       "appleTeamId": "RD7UU4Z3D2",
-      "buildNumber": "25",
+      "buildNumber": "26",
       "supportsTablet": false,
       "config": { "usesNonExemptEncryption": false },
       "entitlements": {
