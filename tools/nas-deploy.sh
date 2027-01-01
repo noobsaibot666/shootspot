@@ -8,7 +8,9 @@
 #
 # Runs on macOS, or Windows in Git Bash. Builds linux/amd64 images from the current commit, saves
 # them to the server share, then SSHes to the NAS and runs infra/nas/scripts/deploy-remote.sh
-# with sudo (you type the NAS password once). The NAS side is guarded: hash check, ZFS snapshot,
+# with sudo (you type the NAS password once). Everything taken from the share is copied to a
+# root-only folder and checked against hashes made on this computer, because others may be able to
+# write to the share. The NAS side is guarded: hash check, ZFS snapshot,
 # rollback tags, restarts only the named services, health checks.
 #
 # Env: NAS_HOST (default: truenas, from ~/.ssh/config), SHARE (the share's builds folder).
@@ -35,7 +37,7 @@ for a in "$@"; do
   case $a in
     --build-only) BUILD_ONLY=1 ;;
     all) SERVICES+=("${ALL[@]}") ;;
-    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
     *) [[ " ${ALL[*]} " == *" $a "* ]] || die "unknown service '$a' (use: ${ALL[*]} or all)"; SERVICES+=("$a") ;;
   esac
 done
@@ -68,10 +70,16 @@ for s in "${SERVICES[@]}"; do
 done
 
 say "Copy to the share"
-docker save -o "$SHARE/$NAME" "${IMAGES[@]}"
-cp infra/nas/scripts/deploy-remote.sh "$SHARE/deploy-remote.sh"
-cp infra/nas/docker-compose.yml "$SHARE/docker-compose.yml"
-SUM=$(sha256 "$SHARE/$NAME")
+# Hashes come from this computer's files, never from the share.
+TMP=$(mktemp -d)
+trap 'rm -rf -- "$TMP"' EXIT
+docker save -o "$TMP/$NAME" "${IMAGES[@]}"
+git show HEAD:infra/nas/scripts/deploy-remote.sh >"$TMP/deploy-remote.sh"
+git show HEAD:infra/nas/docker-compose.yml >"$TMP/docker-compose.yml"
+SUM=$(sha256 "$TMP/$NAME")
+SCRIPT_SUM=$(sha256 "$TMP/deploy-remote.sh")
+STACK_SUM=$(sha256 "$TMP/docker-compose.yml")
+for f in "$NAME" deploy-remote.sh docker-compose.yml; do cp "$TMP/$f" "$SHARE/$f"; done
 echo "$SUM  $NAME" >"$SHARE/$NAME.sha256"
 echo "$NAME  $SUM"
 
@@ -81,7 +89,13 @@ ls -t "$SHARE" | grep -E '^shootspot-.+\.tar$' | tail -n +4 | while read -r old;
   rm -f -- "$SHARE/$old" "$SHARE/$old.sha256" && echo "removed old $old"
 done
 
-REMOTE="sudo bash $NAS_BUILDS/deploy-remote.sh $NAME $SUM $TAG ${SERVICES[*]}"
+# As root: copy both files to a new root-only folder, check the copies, and run only those.
+ROOT_STEPS='set -eu; umask 077; d=$(mktemp -d); trap "rm -rf -- $d" EXIT; '
+ROOT_STEPS+="cp $NAS_BUILDS/deploy-remote.sh $NAS_BUILDS/docker-compose.yml \$d/; cd \$d; "
+ROOT_STEPS+="echo \"$SCRIPT_SUM  deploy-remote.sh\" | sha256sum -c -; "
+ROOT_STEPS+="echo \"$STACK_SUM  docker-compose.yml\" | sha256sum -c -; "
+ROOT_STEPS+="bash \$d/deploy-remote.sh $NAME $SUM $TAG ${SERVICES[*]}"
+REMOTE="sudo bash -c '$ROOT_STEPS'"
 if [ $BUILD_ONLY = 1 ]; then
   say "Built. On the NAS (ssh $NAS_HOST), run:"
   echo "$REMOTE"

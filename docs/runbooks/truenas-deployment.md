@@ -43,8 +43,8 @@ tools/nas-deploy.sh --build-only web   # build and copy only; prints the NAS com
 
 What it does:
 
-1. **On the Mac:** builds `linux/amd64` images tagged `latest` and the commit SHA. It refuses to build if server code has uncommitted changes. It saves one tar plus a `.sha256` file to `shared/builds`, copies `deploy-remote.sh` and `docker-compose.yml` there too, and keeps only the newest three tars.
-2. **On the NAS:** `ssh -t $NAS_HOST` (default `truenas`) runs `sudo bash shared/builds/deploy-remote.sh`. You type the NAS password once. The script then:
+1. **On the Mac:** builds `linux/amd64` images tagged `latest` and the commit SHA. It refuses to build if server code has uncommitted changes. It saves one tar plus a `.sha256` file, `deploy-remote.sh` and `docker-compose.yml` to `shared/builds`, and keeps only the newest three tars.
+2. **On the NAS:** `ssh -t $NAS_HOST` (default `truenas`) copies the script and the stack file to a new root-only folder, compares them with hashes made on the computer that built them, and only then runs that copy with sudo. You type the NAS password once. Never run `deploy-remote.sh` straight from the share (it refuses): anyone who can write there could change what runs as root. The image file gets the same check before it is loaded. The script then:
    1. Runs read-only checks: the hash, the stack status and the free disk space.
    2. If the stack file changed, shows the diff and asks before installing it. A `.bak-<stamp>` copy is kept.
    3. Takes a ZFS snapshot `shootspot-runtime@pre-deploy-<stamp>` and tags each current image `shootspot-<svc>:rollback`.

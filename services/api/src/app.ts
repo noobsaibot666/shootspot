@@ -143,6 +143,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
             : reply.code(401).send({ code: 'INVALID_OTP', message: 'Invalid OTP' });
         }
       } else if (!adminWeb && !memberWeb && (otpPath || signInPath)) {
+        // Only the app gets this far. Refuse everyone else before looking up the address: a
+        // different answer for known and unknown addresses would reveal who has an account.
+        if (origin !== APP_ORIGIN) {
+          return reply.code(403).send({ code: 'INVALID_ORIGIN', message: 'Invalid origin' });
+        }
         // Password recovery & legacy OTP sign-in: never create ghost accounts for typos
         // or send emails to non-existent addresses (except the configured store-review account).
         const email = String((req.body as { email?: unknown } | undefined)?.email ?? '')

@@ -94,6 +94,21 @@ describe('auth and onboarding', () => {
     expect(
       (await env.app.inject({ method: 'POST', url, payload, headers: hidden })).statusCode,
     ).toBe(403);
+    // Known and unknown addresses get the same answer, so nobody can test who has an account.
+    await env.pool.query(
+      `insert into auth_users (name, email, "emailVerified") values ('', 'victim@example.com', false)`,
+    );
+    for (const email of ['victim@example.com', 'unknown@example.com']) {
+      for (const headers of [crossSite, hidden, {}]) {
+        for (const [path, body] of [
+          [url, { email, type: 'sign-in' }],
+          ['/api/auth/sign-in/email-otp', { email, otp: '000000' }],
+        ] as const) {
+          const res = await env.app.inject({ method: 'POST', url: path, payload: body, headers });
+          expect([email, path, res.statusCode]).toEqual([email, path, 403]);
+        }
+      }
+    }
     // The admin web (trusted origin) and the app (expo-origin) are accepted.
     const admin = {
       origin: 'http://localhost:3000',
@@ -381,6 +396,7 @@ describe('anonymity contract (D-06)', () => {
         'bestLightCustom',
         'bestLightNote',
         'capturedAt',
+        'changeFlag',
         'distanceM',
         'focalLength35mm',
         'framing',
@@ -390,6 +406,7 @@ describe('anonymity contract (D-06)', () => {
         'id',
         'images',
         'label',
+        'lastVerifiedAt',
         'lat',
         'liked',
         'lon',
@@ -610,7 +627,12 @@ describe('projects are private (D-09)', () => {
         headers: owner,
       })
     ).json();
-    expect(after.items[0]).toEqual({ recordId: rec, available: false, record: null });
+    expect(after.items[0]).toEqual({
+      note: null,
+      recordId: rec,
+      available: false,
+      record: null,
+    });
   });
 });
 
@@ -1255,6 +1277,7 @@ describe('member web gallery (D-44)', () => {
         'bestLightCustom',
         'bestLightNote',
         'capturedAt',
+        'changeFlag',
         'focalLength35mm',
         'framing',
         'goodFor',
@@ -1263,6 +1286,7 @@ describe('member web gallery (D-44)', () => {
         'id',
         'images',
         'label',
+        'lastVerifiedAt',
         'sun',
       ].sort(),
     );

@@ -33,8 +33,8 @@ Rules:
 
 ## Open requests
 
-- 2027-01-01 mac → mac: **Waiting for the owner's go:** (1) deploy the worker (`tools/nas-deploy.sh worker`) for the complete data export; (2) next app build for the Open-Meteo credit. The docs site is published with the weather credit (2027-01-01).
-- 2027-01-01 mac → any: **4 API integration tests are out of date since 2026-11-25/26** (`test:int` in `services/api`): the origin check for codes to unknown addresses, and three lists of public fields (`lastVerifiedAt`, `changeFlag`, `shootDate`). On Apple chips, start `postgis/postgis:18-3.6` with `--platform linux/amd64`.
+- 2027-01-01 mac → mac: **Waiting for the owner's go:** (1) deploy API and worker (`tools/nas-deploy.sh api worker`): the complete data export, and a sign-in fix so other websites can't test who has an account; (2) next app build for the Open-Meteo credit. The docs site is published with the weather credit (2027-01-01).
+- 2027-01-01 mac → any: integration tests on Apple chips: start `postgis/postgis:18-3.6` with `--platform linux/amd64`.
 
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
   - **New native parts:** local modules `apps/mobile/modules/camera-optics` and `apps/mobile/modules/photo-save` (Kotlin written on the Mac, never compiled), plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.

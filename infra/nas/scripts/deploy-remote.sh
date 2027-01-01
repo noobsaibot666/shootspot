@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Runs ON THE NAS, as root (sudo). Started by tools/nas-deploy.sh; can also be run by hand:
-#   sudo bash /mnt/Gaia/04_DEV/_personal/shootspot/shared/builds/deploy-remote.sh <tar> <sha256> <tag> <service...>
+# Runs ON THE NAS, as root (sudo). Started by the command tools/nas-deploy.sh runs or prints:
+#   deploy-remote.sh <tar> <sha256> <tag> <service...>
+#
+# Never run it straight from the share: anyone who can write there could change it, and it runs
+# as root. That command copies it to a root-only folder and checks its hash first.
 #
 # Touches only the `shootspot` compose project, the shootspot-* images and datasets
 # (other apps run on this NAS). Never restarts Docker, never prunes, no wildcards on shared paths.
@@ -17,6 +20,10 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die() { printf '\033[31mSTOP: %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "run with sudo"
+# This folder holds verified copies of this script and docker-compose.yml (see above).
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+[ "$(stat -c '%u %a' "$HERE")" = "0 700" ] ||
+  die "not in a root-only folder ($HERE): use the command from tools/nas-deploy.sh"
 [ $# -ge 4 ] || die "usage: deploy-remote.sh <tar> <sha256> <tag> <service...>"
 TAR=$1 SUM=$2 TAG=$3; shift 3
 # Compose reads TAG from the shell before .env: pin it, so a stale TAG in .env can't win.
@@ -41,13 +48,13 @@ LAN_IP=$(env_get LAN_IP); [ -n "$LAN_IP" ] || die "LAN_IP missing in .env"
 df -h "$S" | tail -1
 
 # The stack file: install the new one only after showing the difference and asking.
-if [ -f "$B/docker-compose.yml" ] && ! cmp -s "$B/docker-compose.yml" "$F"; then
+if ! cmp -s "$HERE/docker-compose.yml" "$F"; then
   say "The stack file (docker-compose.yml) changed:"
-  diff -u "$F" "$B/docker-compose.yml" || true
+  diff -u "$F" "$HERE/docker-compose.yml" || true
   read -r -p "Install the new stack file? [y/N] " ok
   if [ "$ok" = y ]; then
     cp -p "$F" "$F.bak-$(date +%Y%m%d-%H%M)"
-    install -m 600 -o root -g root "$B/docker-compose.yml" "$F"
+    install -m 600 -o root -g root "$HERE/docker-compose.yml" "$F"
     echo "installed (backup kept next to it)"
   else
     echo "kept the current stack file"
@@ -62,7 +69,14 @@ echo "snapshot Gaia/04_DEV/shootspot-runtime@pre-deploy-$STAMP"
 
 # ---- 3. load -------------------------------------------------------------------------------
 say "3/6 Load images"
-docker load -i "$B/$TAR"
+# Load a root-only copy and check that copy: the file on the share could change after step 1.
+STAGED=$R/deploy-staging.tar
+trap 'rm -f -- "$STAGED"' EXIT
+install -m 600 -o root -g root "$B/$TAR" "$STAGED"
+got=$(sha256sum "$STAGED" | cut -d' ' -f1)
+[ "$got" = "$SUM" ] || die "hash mismatch after copying: the file on the share changed (nothing was loaded)"
+docker load -i "$STAGED"
+rm -f -- "$STAGED"
 # The NAS is x86-64: refuse images built for another CPU (e.g. a Mac build without --platform),
 # before anything restarts.
 for s in "${SERVICES[@]}"; do
