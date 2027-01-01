@@ -33,7 +33,7 @@ Rules:
 
 ## Open requests
 
-- 2027-01-01 mac → mac: **Waiting for the owner's go:** (1) deploy the worker (`tools/nas-deploy.sh worker`) for the complete data export; (2) next app build for the Open-Meteo credit; (3) publish `docs-site/` again for the weather credit on the data page.
+- 2027-01-01 mac → mac: **Waiting for the owner's go:** (1) deploy the worker (`tools/nas-deploy.sh worker`) for the complete data export; (2) next app build for the Open-Meteo credit. The docs site is published with the weather credit (2027-01-01).
 - 2027-01-01 mac → any: **4 API integration tests are out of date since 2026-11-25/26** (`test:int` in `services/api`): the origin check for codes to unknown addresses, and three lists of public fields (`lastVerifiedAt`, `changeFlag`, `shootDate`). On Apple chips, start `postgis/postgis:18-3.6` with `--platform linux/amd64`.
 
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
