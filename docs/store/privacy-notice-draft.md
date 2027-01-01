@@ -17,9 +17,9 @@
 
 ## To settle before publishing
 
-1. **Open-Meteo licence.** ShootSpot uses the free API, which is only for non-commercial use. Their examples of commercial use include "commercial products or promotional activities". ShootSpot is free and has no ads, but a business runs it. Ask them, or take a paid plan.
-2. **Open-Meteo credit.** Their licence (CC BY 4.0) asks for a link beside the weather. The app has none, neither on the weather strip nor on the credits screen.
-3. **Data export is incomplete.** "Request my data" leaves out the shoot date and notes of projects, accuracy checks, sign-in sessions and access tokens (`services/worker/src/jobs.ts`). The notice promises a copy of the member's data.
+1. **Open-Meteo licence.** Owner, 2027-01-01: free services only, no paid plans. The free API is for non-commercial use; free apps without ads or subscriptions are among their examples for private or non-profit operators, and a business runs ShootSpot. Ask info@open-meteo.com whether that is fine. If not, move to a weather source that is free for businesses or remove the forecast.
+2. **Open-Meteo credit.** Done in the code on 2027-01-01 (weather strip, terrain note, credits screen, website). Members see it with the next app build.
+3. **Data export.** Completed in the code on 2027-01-01 (shoot dates, project notes, location notes and tags, accuracy checks, sessions, tokens). Live after the next worker deploy.
 4. **For the lawyer:** the legal bases for face blurring, accuracy checks and blocks; the Swiss transfer wording; and whether all members must accept the notice again or only be informed. Privacy notices usually need information, not consent.
 5. **Data-processing agreements.** The live notice says all providers work under one. The draft drops that claim, because it was not checked. Put it back for the providers where an agreement is signed.
 6. **How long** technical logs and expired sign-in sessions are kept is not stated. Check it on the server and add it.
