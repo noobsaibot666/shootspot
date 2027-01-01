@@ -33,6 +33,8 @@ Rules:
 
 ## Open requests
 
+- 2027-01-01 mac → mac: **Publish the docs site (`docs-site/README.md`, Deploy).** Built and checked, but the NAS was not reachable from the Mac. The live site is still from 2026-10-21: the Viewfinder guide, the data credits and the camera list are 404 until this is done. They must be online before 2.1 goes public.
+
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
   - **New native parts:** local modules `apps/mobile/modules/camera-optics` and `apps/mobile/modules/photo-save` (Kotlin written on the Mac, never compiled), plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
   - **Check on Android:**
