@@ -80,6 +80,7 @@ Rules:
 
 ## Log
 
+- 2027-01-01 mac: **iOS 2.1.0 (26) uploaded to App Store Connect for TestFlight** (`df64726`, asked for by the owner): second feedback round D-49 (sun path, guides, calibration, kit, sideways panels, Lens character crash). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Not yet run on a real phone: the crash fix, the sun marker and the tinted widgets. Next: the owner's field test (HANDWORK 4.11).
 - 2026-12-31 mac: **iOS 2.1.0 (25) uploaded to App Store Connect for TestFlight** (`e7bf6a7`, asked for by the owner): feedback round D-48 (sideways-first layout, Compare / Through lens, lens character, camera roll). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Processed and available to the internal group. Live effect speed is untested on a phone. Next: the owner's field test (HANDWORK 4.11).
 - 2026-12-31 mac: **iOS 2.1.0 (24) uploaded to App Store Connect for TestFlight** (`86f2bc6`, asked for by the owner): viewfinder, widgets, controls, Siri and Dynamic Island session. Archive checked: signed, public API, Sentry DSN present, all Expo framework symbols found. Next: the owner's field test (HANDWORK 4.11).
 
