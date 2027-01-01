@@ -17,8 +17,9 @@ COPY services/worker/package.json services/worker/
 COPY apps/admin/package.json apps/admin/
 COPY apps/web/package.json apps/web/
 COPY apps/mobile/package.json apps/mobile/
+# Patient downloads: on a slow line, pnpm's 1-minute limit fails on the large packages.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm install --frozen-lockfile \
+    pnpm install --frozen-lockfile --fetch-timeout=900000 --network-concurrency=6 \
       --filter "@shootspot/api..." --filter "@shootspot/worker..." --filter "@shootspot/admin..." \
       --filter "@shootspot/web..."
 COPY packages/shared packages/shared
