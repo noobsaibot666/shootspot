@@ -33,8 +33,7 @@ Rules:
 
 ## Open requests
 
-- 2027-01-01 mac → mac: **Waiting for the owner's go:** (1) deploy API and worker (`tools/nas-deploy.sh api worker`): the complete data export, and a sign-in fix so other websites can't test who has an account; (2) next app build for the Open-Meteo credit. The docs site is published with the weather credit (2027-01-01).
-- 2027-01-01 mac → any: integration tests on Apple chips: start `postgis/postgis:18-3.6` with `--platform linux/amd64`.
+- 2027-01-01 mac → mac: **Next app build** (when the owner asks) carries the Open-Meteo credit.
 
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
   - **New native parts:** local modules `apps/mobile/modules/camera-optics` and `apps/mobile/modules/photo-save` (Kotlin written on the Mac, never compiled), plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
@@ -83,6 +82,7 @@ Rules:
 
 ## Log
 
+- 2027-01-01 mac: **NAS api and worker on `dd6d231`**, deployed by the owner with the new verified-copy steps (snapshot `pre-deploy-20270101-1748`, no migrations, `/ready` 200). Complete data export; code endpoints refuse anything but the app (checked from outside). web and admin unchanged. Rollback tags set.
 - 2027-01-01 mac: **Docs site published by the owner** (text from the docs commit before `cd4ada0`): Viewfinder guide, data credits, camera list, and updated Getting started, Home and Support. Files on the NAS match the build. Privacy notice unchanged; it does not yet mention passwords, face blurring or Open-Meteo (owner to decide).
 - 2027-01-01 mac: **iOS 2.1.0 (26) uploaded to App Store Connect for TestFlight** (`df64726`, asked for by the owner): second feedback round D-49 (sun path, guides, calibration, kit, sideways panels, Lens character crash). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Not yet run on a real phone: the crash fix, the sun marker and the tinted widgets. Next: the owner's field test (HANDWORK 4.11).
 - 2026-12-31 mac: **iOS 2.1.0 (25) uploaded to App Store Connect for TestFlight** (`e7bf6a7`, asked for by the owner): feedback round D-48 (sideways-first layout, Compare / Through lens, lens character, camera roll). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Processed and available to the internal group. Live effect speed is untested on a phone. Next: the owner's field test (HANDWORK 4.11).
