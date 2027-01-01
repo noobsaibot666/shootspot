@@ -5,6 +5,8 @@ sidebar:
   order: 2
 ---
 
+_New in ShootSpot 2.1. If you don't see the Viewfinder tab, your app doesn't have this version yet._
+
 The **Viewfinder** tab shows how a cinema or photo camera would frame what is in front of you, using your phone's own camera. Pick the camera, pick the lenses, and look at the location through them before you bring any equipment.
 
 **Framing** follows the real camera and lens data. Lens character (softness, distortion, flares) is a simulation you can turn on. Depth of field and light loss depend on the real lens.
