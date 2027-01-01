@@ -203,7 +203,7 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
   3. Copy each project's **DSN** (Settings → Client Keys). Claude adds the server DSNs to the NAS `.env`; the app DSN goes in with the next native build.
   4. Under Settings → Security & Privacy, turn on **Data Scrubber** and **Prevent Storing of IP Addresses**.
 
-- [ ] **3.7b Sign Claude in to Sentry** ⏱ 1 min, so it can read the errors and fix them. The server is already set up on the Mac for this project:
+- [x] **3.7b Sign Claude in to Sentry** ⏱ 1 min, so it can read the errors and fix them. The server is already set up on the Mac for this project:
   1. In a terminal, in the project folder, start `claude`, type `/mcp`, choose **sentry** and sign in through the browser.
   2. Ask Claude: "read the open Sentry issues of ShootSpot and fix what we can".
 
