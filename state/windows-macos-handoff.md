@@ -33,8 +33,6 @@ Rules:
 
 ## Open requests
 
-- 2027-01-01 mac → mac: **Publish the docs site (`docs-site/README.md`, Deploy).** Built and checked, but the NAS was not reachable from the Mac. The live site is still from 2026-10-21: the Viewfinder guide, the data credits and the camera list are 404 until this is done. They must be online before 2.1 goes public.
-
 - 2026-12-31 mac → windows: **2.1.0 viewfinder is on `main`; please make a clean Android build and check it on a phone** (when the owner wants a test build).
   - **New native parts:** local modules `apps/mobile/modules/camera-optics` and `apps/mobile/modules/photo-save` (Kotlin written on the Mac, never compiled), plus `@shopify/react-native-skia`, `react-native-vision-camera-skia`, `expo-print`, `expo-sharing`, `expo-document-picker`. Run `pnpm install` first. The Skia binaries are large (about 750 MB unpacked); on a slow line use `pnpm install --fetch-timeout=3600000 --network-concurrency=6`.
   - **Check on Android:**
@@ -82,6 +80,7 @@ Rules:
 
 ## Log
 
+- 2027-01-01 mac: **Docs site published by the owner** (text from the docs commit before `cd4ada0`): Viewfinder guide, data credits, camera list, and updated Getting started, Home and Support. Files on the NAS match the build. Privacy notice unchanged; it does not yet mention passwords, face blurring or Open-Meteo (owner to decide).
 - 2027-01-01 mac: **iOS 2.1.0 (26) uploaded to App Store Connect for TestFlight** (`df64726`, asked for by the owner): second feedback round D-49 (sun path, guides, calibration, kit, sideways panels, Lens character crash). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Not yet run on a real phone: the crash fix, the sun marker and the tinted widgets. Next: the owner's field test (HANDWORK 4.11).
 - 2026-12-31 mac: **iOS 2.1.0 (25) uploaded to App Store Connect for TestFlight** (`e7bf6a7`, asked for by the owner): feedback round D-48 (sideways-first layout, Compare / Through lens, lens character, camera roll). Archive checked: signed, public API, Sentry DSN present, `PhotoSave` module included. Processed and available to the internal group. Live effect speed is untested on a phone. Next: the owner's field test (HANDWORK 4.11).
 - 2026-12-31 mac: **iOS 2.1.0 (24) uploaded to App Store Connect for TestFlight** (`86f2bc6`, asked for by the owner): viewfinder, widgets, controls, Siri and Dynamic Island session. Archive checked: signed, public API, Sentry DSN present, all Expo framework symbols found. Next: the owner's field test (HANDWORK 4.11).
