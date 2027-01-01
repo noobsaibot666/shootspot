@@ -1,6 +1,6 @@
 import type { WeatherDay, WeatherForecast } from '@shootspot/shared';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { api } from '../lib/api';
 import { font, radius, space, type, useTheme } from '../theme/tokens';
 import { Icon } from './icon';
@@ -16,6 +16,25 @@ function formatDayName(ymd: string, index: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   if (!y || !m || !d) return ymd;
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+}
+
+/** Open-Meteo's licence (CC BY 4.0) asks for this link wherever its data is shown. */
+export function OpenMeteoCredit({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      hitSlop={12}
+      onPress={() => void Linking.openURL('https://open-meteo.com/').catch(() => {})}
+      style={{ alignSelf: 'flex-start' }}
+    >
+      <Text
+        style={[type.caption, { color: t.muted, fontSize: 11, textDecorationLine: 'underline' }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 /**
@@ -158,6 +177,8 @@ export function WeatherStrip(props: {
           </Text>
         </View>
       ) : null}
+
+      <OpenMeteoCredit label="Weather data by Open-Meteo.com" />
     </View>
   );
 }

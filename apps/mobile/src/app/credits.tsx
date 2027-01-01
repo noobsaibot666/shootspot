@@ -5,7 +5,7 @@ import { Body, Heading, ListRow, Screen } from '../ui';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => {});
 
-/** Data sources of the viewfinder, with the credit and licence text their licences ask for. */
+/** Data sources of the weather and the viewfinder, with the credit and licence text their licences ask for. */
 export default function Credits() {
   const t = useTheme();
   return (
@@ -34,6 +34,20 @@ export default function Credits() {
           />
         </View>
       ))}
+      <View style={{ paddingHorizontal: space.lg, gap: space.xs }}>
+        <Heading>Open-Meteo</Heading>
+        <Body muted>
+          Weather forecast and terrain height on location pages. We round the values and work out
+          the light and the time the sun clears the hills from them.
+        </Body>
+      </View>
+      <ListRow icon="globe" label="Project" onPress={() => open('https://open-meteo.com/')} />
+      <ListRow
+        icon="flag"
+        label="Licence"
+        value="CC BY 4.0"
+        onPress={() => open('https://creativecommons.org/licenses/by/4.0/')}
+      />
       <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
         <Body muted>{TRADEMARK_NOTE}</Body>
         <Heading>MIT licence</Heading>

@@ -205,7 +205,24 @@ describe('operational alerts', () => {
 describe('account lifecycle', () => {
   it('exports the member data as JSON', async () => {
     const headers = await member(env, 'export@example.com', 'Exporter');
-    await upload(headers, await jpeg(3840, 2160));
+    const { recordId } = await upload(headers, await jpeg(3840, 2160));
+    const { rows } = await env.pool.query(
+      `select id from auth_users where email = 'export@example.com'`,
+    );
+    const userId = rows[0].id;
+    await env.pool.query(
+      `with p as (insert into projects (user_id, name, shoot_date) values ($1, 'Shoot', '2027-02-03') returning id)
+       insert into project_items (project_id, location_id, note) select id, $2, 'Park behind the church' from p`,
+      [userId, recordId],
+    );
+    await env.pool.query(
+      `insert into location_verifications (location_id, user_id, status) values ($1, $2, 'accurate')`,
+      [recordId, userId],
+    );
+    await env.pool.query(
+      `insert into integration_tokens (user_id, token_prefix, token_hash) values ($1, 'sst_abc', 'secret-hash')`,
+      [userId],
+    );
     const req = await env.app.inject({ method: 'POST', url: '/v1/me/exports', headers });
     expect(req.statusCode).toBe(202);
     await dataExportJob(deps, req.json().id);
@@ -214,6 +231,21 @@ describe('account lifecycle', () => {
     expect(archive.account.email).toBe('export@example.com');
     expect(archive.profile.first_name).toBe('Exporter');
     expect(archive.records).toHaveLength(1);
+    expect(archive.records[0]).toHaveProperty('good_for_note');
+    expect(archive.projects).toMatchObject([
+      {
+        name: 'Shoot',
+        shoot_date: '2027-02-03',
+        records: [{ location_id: recordId, note: 'Park behind the church' }],
+      },
+    ]);
+    expect(archive.verifications).toMatchObject([{ location_id: recordId, status: 'accurate' }]);
+    expect(archive.integrationTokens).toMatchObject([{ token_prefix: 'sst_abc' }]);
+    expect(archive.sessions.length).toBeGreaterThan(0);
+    // Nothing in the file may work as a key.
+    const text = JSON.stringify(archive);
+    expect(text).not.toContain('secret-hash');
+    expect(text).not.toContain(headers.authorization.replace('Bearer ', ''));
     expect(archive.consents.map((c: { kind: string }) => c.kind)).toEqual(
       expect.arrayContaining(['terms', 'privacy', 'image_license', 'age_18']),
     );

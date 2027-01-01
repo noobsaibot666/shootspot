@@ -215,11 +215,16 @@ export async function dataExportJob(deps: JobDeps, exportId: string) {
       `select kind, version, accepted_at from consents where user_id = $1 order by accepted_at`,
     ),
     records: await q(`select l.id, l.label, l.status, l.attributed, st_y(l.point::geometry) as lat,
-                        st_x(l.point::geometry) as lon, l.good_for, l.best_light, l.bearing_deg, l.advanced,
+                        st_x(l.point::geometry) as lon, l.accuracy_m, l.pin_source, l.capture_origin, l.framing,
+                        l.good_for, l.good_for_custom, l.good_for_note,
+                        l.best_light, l.best_light_custom, l.best_light_note, l.bearing_deg, l.advanced,
+                        l.altitude_m, l.focal_length_35mm, l.sun_azimuth_deg, l.sun_elevation_deg,
                         l.captured_at, l.created_at, l.published_at
                       from record_ownership o join locations l on l.id = o.location_id where o.user_id = $1`),
     projects:
-      await q(`select p.name, p.created_at, coalesce(json_agg(i.location_id) filter (where i.location_id is not null), '[]') as records
+      await q(`select p.name, to_char(p.shoot_date, 'YYYY-MM-DD') as shoot_date, p.created_at,
+                         coalesce(json_agg(json_build_object('location_id', i.location_id, 'note', i.note, 'added_at', i.added_at)
+                           order by i.position, i.added_at desc) filter (where i.location_id is not null), '[]') as records
                        from projects p left join project_items i on i.project_id = p.id
                        where p.user_id = $1 group by p.id order by p.position`),
     // Private likes (D-29) are personal data too.
@@ -232,6 +237,18 @@ export async function dataExportJob(deps: JobDeps, exportId: string) {
     // Blocks (D-41): the location each was made from, never the blocked member's identity.
     blocks: await q(
       `select location_id, created_at from blocks where blocker_user_id = $1 order by created_at desc`,
+    ),
+    verifications: await q(
+      `select location_id, status, reason, created_at from location_verifications where user_id = $1 order by created_at desc`,
+    ),
+    // Where the member is signed in. Never the session token: it would work as a key.
+    sessions: await q(
+      `select "createdAt" as created_at, "expiresAt" as expires_at, "ipAddress" as ip_address, "userAgent" as user_agent
+       from auth_sessions where "userId" = $1 order by "createdAt" desc`,
+    ),
+    // The prefix members see on the website, never the token or its hash.
+    integrationTokens: await q(
+      `select label, token_prefix, created_at, last_used_at, revoked_at from integration_tokens where user_id = $1 order by created_at desc`,
     ),
   };
   await storage.put(

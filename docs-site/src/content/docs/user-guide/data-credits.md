@@ -1,6 +1,6 @@
 ---
 title: Data and open source
-description: The open camera data behind the ShootSpot viewfinder, with credits and licences.
+description: The open data behind the ShootSpot viewfinder and weather, with credits and licences.
 sidebar:
   order: 9
 ---
@@ -20,6 +20,10 @@ You can [download the combined camera list](/shootspot/data/cameras.json) as JSO
 The lens list is our own, written from published specifications.
 
 Camera and lens names are trademarks of their owners. They are used only to identify the equipment and imply no endorsement.
+
+## Weather and terrain
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The height of the surrounding land also comes from Open-Meteo. We round the values and work out the light and the time the sun clears the hills from them.
 
 ## MIT licence
 

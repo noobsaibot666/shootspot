@@ -28,6 +28,7 @@ import { api } from '../lib/api';
 import { font, radius, space, type, useTheme } from '../theme/tokens';
 import { Icon } from './icon';
 import { Mono, Row } from './index';
+import { OpenMeteoCredit } from './weather-strip';
 
 const LIGHT_LABEL: Record<LightAngle, string> = {
   backlit: 'Backlit',
@@ -703,6 +704,7 @@ export function LightPlanner(props: {
               .filter(Boolean)
               .join(' · ')}
           </Text>
+          <OpenMeteoCredit label="Elevation data by Open-Meteo.com" />
         </View>
       ) : null}
 

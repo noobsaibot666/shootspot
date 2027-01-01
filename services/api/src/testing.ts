@@ -104,11 +104,19 @@ export type AuthHeaders = { authorization: string };
 /** Header the Expo auth client sends instead of Origin. */
 export const APP_HEADERS = { 'expo-origin': 'shootspot://' };
 
-/** Email-code sign-in exactly as the mobile app does it; returns bearer headers. */
+/**
+ * Email-code sign-in exactly as the mobile app does it; returns bearer headers. Codes only go to
+ * accounts that exist, so the account is created first (code-only, without a password).
+ */
 export async function signIn(
   env: TestEnv,
   email: string,
 ): Promise<AuthHeaders & { sessionToken: string }> {
+  await env.pool.query(
+    `insert into auth_users (name, email, "emailVerified") values ('', $1, false)
+     on conflict (email) do nothing`,
+    [email.toLowerCase()],
+  );
   const send = await env.app.inject({
     method: 'POST',
     url: '/api/auth/email-otp/send-verification-otp',
