@@ -8,6 +8,7 @@ import {
   type CameraPhotoOutput,
   type CameraRef,
 } from 'react-native-vision-camera';
+import { tooEarly } from '../capture/camera-error';
 import { camera as c } from '../theme/tokens';
 import { Icon } from '../ui/icon';
 
@@ -38,7 +39,9 @@ export const FinderCamera = memo(function FinderCamera(props: {
       zoom={props.zoom}
       exposure={props.exposure}
       onStarted={props.onStarted}
-      onError={props.onError}
+      onError={(e) => {
+        if (!tooEarly(e)) props.onError?.();
+      }}
     />
   );
 });

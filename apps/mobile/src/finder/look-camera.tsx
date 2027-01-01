@@ -1,11 +1,16 @@
 import type { CharacterParams, LookTable } from '@shootspot/shared/gear';
 import {
+  AlphaType,
+  ColorType,
   FilterMode,
   MipmapMode,
   Skia,
   SkiaPictureView,
+  type SkCanvas,
+  type SkImage,
   type SkImageFilter,
   type SkPaint,
+  type SkSurface,
 } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -18,22 +23,38 @@ import {
   type CameraOrientation,
   type CameraPhotoOutput,
   type Frame,
+  type TargetVideoPixelFormat,
 } from 'react-native-vision-camera';
 import { renderToTexture } from 'react-native-vision-camera-skia';
 import { createSynchronizable } from 'react-native-worklets';
+import { tooEarly } from '../capture/camera-error';
 import { characterFilter, characterParts, drawDeveloped, lookParts } from './skia';
 
 /** Enough for a phone screen, and 4:3 like the photo, so framing matches the plain preview. */
 const RESOLUTION = { width: 768, height: 1024 };
 
+/**
+ * What to ask the camera for, best first. 'native' stays in graphics memory, but not every Android
+ * phone offers it here; 'rgb' is copied from ordinary memory (see pixelsToTexture), which always
+ * works. What worked is kept until the app restarts.
+ */
+const FORMATS: readonly TargetVideoPixelFormat[] =
+  Platform.OS === 'ios' ? ['yuv'] : ['native', 'rgb'];
+let format = 0;
+/** A camera that runs but shows nothing for this long does not work with the format. */
+const PATIENCE = 4000;
+
 // Local copy, so the frame function carries the native object with it to the camera thread.
 const { SkiaViewApi } = globalThis as unknown as {
-  SkiaViewApi: { setJsiProperty(view: number, name: string, value: unknown): void };
+  SkiaViewApi: {
+    setJsiProperty(view: number, name: string, value: unknown): void;
+  };
 };
 
 /** Kept between frames on the camera thread, so a frame creates as little as possible. */
 interface Kept {
   __finderKept?: { key: string; paint: SkPaint; filter: SkImageFilter | null };
+  __finderSurface?: SkSurface | null;
 }
 
 let settings = 0;
@@ -66,29 +87,45 @@ export function LookCamera(props: {
   size: { width: number; height: number };
   onStarted(): void;
   onError?(): void;
+  /** No format works: the plain image has to do. */
+  onFailed(): void;
 }) {
   const { table, strength, character, frame: lens, sideways, outputs } = props;
   const parts = useMemo(() => {
     const look = table ? { table, strength } : null;
-    return { id: ++settings, ...lookParts(look), ...characterParts(character, look) };
+    return {
+      id: ++settings,
+      ...lookParts(look),
+      ...characterParts(character, look),
+    };
   }, [table, strength, character]);
   const { x, y } = lens;
   const { width, height } = props.size;
   const [view, setView] = useState<number | null>(null);
   const attach = useCallback((v: SkiaPictureView | null) => setView(v ? v.nativeId : null), []);
+  const [attempt, setAttempt] = useState(format);
+  const [running, setRunning] = useState(false);
+  const drawn = useMemo(() => createSynchronizable(-1), []);
   const turned = useMemo(() => createSynchronizable<CameraOrientation | undefined>(undefined), []);
 
+  const copied = FORMATS[attempt] === 'rgb';
   const onFrame = useCallback(
     (frame: Frame) => {
       'worklet';
       try {
         if (view == null) return;
         const kept = globalThis as Kept;
-        const picture = renderToTexture(frame, ({ canvas, frameTexture }) => {
+        const render = copied ? pixelsToTexture : renderToTexture;
+        const picture = render(frame, ({ canvas, frameTexture }) => {
           // The texture may lie on its side, but its long side is always the long side of the
           // screen: that is the frame's horizontal while the phone is held sideways.
           const w = frameTexture.width();
           const h = frameTexture.height();
+          if (!copied && Platform.OS !== 'ios' && drawn.getBlocking() !== attempt) {
+            // Some phones hand over a picture their own graphics chip cannot read. A real one is
+            // never pure black all over, so wait for the first that is not.
+            if (isBlack(frameTexture)) throw new Error('Black picture');
+          }
           const level = w > h === sideways;
           const key = [parts.id, w, h, level, x, y].join();
           let k = kept.__finderKept;
@@ -128,19 +165,36 @@ export function LookCamera(props: {
           );
         const drawing = recorder.finishRecordingAsPicture();
         SkiaViewApi.setJsiProperty(view, 'picture', drawing);
+        if (drawn.getBlocking() !== attempt) drawn.setBlocking(attempt);
         // The view holds the picture now.
         drawing.dispose();
         still.dispose();
         recorder.dispose();
+      } catch {
+        // Nothing drawn: if that lasts, the next format gets its turn.
       } finally {
         frame.dispose();
       }
     },
-    [view, parts, sideways, x, y, width, height, turned],
+    [view, parts, sideways, x, y, width, height, turned, drawn, attempt, copied],
   );
 
+  const { onFailed } = props;
+  const next = useCallback(() => {
+    if (attempt + 1 >= FORMATS.length) return onFailed();
+    format = attempt + 1;
+    setAttempt(format);
+  }, [attempt, onFailed]);
+  useEffect(() => {
+    if (!running || !props.active) return;
+    const id = setTimeout(() => {
+      if (drawn.getBlocking() !== attempt) next();
+    }, PATIENCE);
+    return () => clearTimeout(id);
+  }, [running, props.active, attempt, drawn, next]);
+
   const frameOutput = useFrameOutput({
-    pixelFormat: Platform.OS === 'ios' ? 'yuv' : 'native',
+    pixelFormat: FORMATS[attempt]!,
     dropFramesWhileBusy: true,
     allowDeferredStart: false,
     targetResolution: RESOLUTION,
@@ -155,8 +209,16 @@ export function LookCamera(props: {
     orientationSource: 'custom',
     zoom: props.zoom,
     exposure: props.exposure,
-    onStarted: props.onStarted,
-    onError: props.onError,
+    onStarted: () => {
+      setRunning(true);
+      props.onStarted();
+    },
+    onStopped: () => setRunning(false),
+    onError: (e) => {
+      if (tooEarly(e)) return;
+      if (drawn.getBlocking() === attempt) props.onError?.();
+      else next();
+    },
   });
   // The photo follows the phone, the live image the screen, which never turns.
   const held = useOrientation('device') ?? 'up';
@@ -196,4 +258,64 @@ function toSensor({ x, y }: { x: number; y: number }, orientation: CameraOrienta
     default:
       return { x, y };
   }
+}
+
+/** True if a few points across the image are all exactly black. */
+function isBlack(image: SkImage) {
+  'worklet';
+  for (const at of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+    const px = image.readPixels(image.width() * at, image.height() * at, {
+      width: 1,
+      height: 1,
+      alphaType: AlphaType.Opaque,
+      colorType: ColorType.RGBA_8888,
+    });
+    if (!px || px[0] || px[1] || px[2]) return false;
+  }
+  return true;
+}
+
+/** Does what the library's renderToTexture does, for frames that are not in graphics memory. */
+function pixelsToTexture(
+  frame: Frame,
+  draw: (on: { canvas: SkCanvas; frameTexture: SkImage }) => void,
+): SkImage {
+  'worklet';
+  const { width, height, orientation } = frame;
+  const side = orientation === 'left' || orientation === 'right';
+  const w = side ? height : width;
+  const h = side ? width : height;
+  const kept = globalThis as Kept;
+  let surface = kept.__finderSurface;
+  if (!surface || surface.width() !== w || surface.height() !== h) {
+    surface?.dispose();
+    surface = kept.__finderSurface = Skia.Surface.MakeOffscreen(w, h);
+  }
+  const plane = frame.getPlanes()[0];
+  if (!surface || !plane) throw new Error('Nothing to draw with');
+  const data = Skia.Data.fromBytes(new Uint8Array(plane.getPixelBuffer()));
+  const image = Skia.Image.MakeImage(
+    {
+      width,
+      height,
+      alphaType: AlphaType.Opaque,
+      colorType: ColorType.RGBA_8888,
+    },
+    data,
+    plane.bytesPerRow,
+  );
+  data.dispose();
+  plane.dispose();
+  if (!image) throw new Error('No image from the frame');
+  const turn = { up: 0, left: 90, down: 180, right: -90 }[orientation];
+  const canvas = surface.getCanvas();
+  canvas.save();
+  canvas.translate(w / 2, h / 2);
+  if (frame.isMirrored) canvas.scale(-1, 1);
+  canvas.rotate(turn, 0, 0);
+  canvas.translate(-width / 2, -height / 2);
+  draw({ canvas, frameTexture: image });
+  canvas.restore();
+  image.dispose();
+  return surface.makeImageSnapshot();
 }

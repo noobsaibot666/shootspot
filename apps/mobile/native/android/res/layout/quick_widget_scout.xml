@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scout home-screen widget, also its picture in the widget picker. Keep the three single widgets alike. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/quick_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/quick_widget_bg"
+  android:contentDescription="@string/quick_scout_long"
+  android:orientation="vertical"
+  android:padding="16dp">
+
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <ImageView
+      android:layout_width="20dp"
+      android:layout_height="20dp"
+      android:importantForAccessibility="no"
+      android:src="@mipmap/ic_launcher_round" />
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:text="ShootSpot"
+      android:textColor="@color/quick_ink"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+
+  <ImageView
+    android:layout_width="30dp"
+    android:layout_height="30dp"
+    android:layout_marginBottom="6dp"
+    android:importantForAccessibility="no"
+    android:src="@drawable/quick_camera"
+    android:tint="@color/quick_ink" />
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="@string/quick_scout"
+    android:textColor="@color/quick_ink"
+    android:textSize="20sp"
+    android:textStyle="bold" />
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:maxLines="1"
+    android:text="@string/quick_scout_sub"
+    android:textColor="@color/quick_muted"
+    android:textSize="12sp" />
+</LinearLayout>

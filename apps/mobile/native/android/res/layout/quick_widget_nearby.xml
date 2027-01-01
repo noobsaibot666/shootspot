@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Scout / Nearby home-screen widget: brand at the top, the action at the bottom (as on iOS). -->
+<!-- Nearby home-screen widget, also its picture in the widget picker. Keep the three single widgets alike. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/quick_root"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
   android:background="@drawable/quick_widget_bg"
+  android:contentDescription="@string/quick_nearby_long"
   android:orientation="vertical"
   android:padding="16dp">
 
@@ -34,24 +35,24 @@
     android:layout_weight="1" />
 
   <ImageView
-    android:id="@+id/quick_icon"
     android:layout_width="30dp"
     android:layout_height="30dp"
     android:layout_marginBottom="6dp"
     android:importantForAccessibility="no"
+    android:src="@drawable/quick_pin"
     android:tint="@color/quick_ink" />
   <TextView
-    android:id="@+id/quick_title"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:text="@string/quick_nearby"
     android:textColor="@color/quick_ink"
     android:textSize="20sp"
     android:textStyle="bold" />
   <TextView
-    android:id="@+id/quick_sub"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:maxLines="1"
+    android:text="@string/quick_nearby_sub"
     android:textColor="@color/quick_muted"
     android:textSize="12sp" />
 </LinearLayout>

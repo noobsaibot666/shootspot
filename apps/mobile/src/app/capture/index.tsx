@@ -20,7 +20,6 @@ import {
   Camera,
   useCameraDevice,
   useCameraPermission,
-  useOrientation,
   usePhotoOutput,
   type CameraDevice,
   type CameraFrameOutput,
@@ -43,7 +42,9 @@ import {
   useCameraPrefs,
 } from '../../capture/camera-ui';
 import { useCapture } from '../../capture/context';
+import { tooEarly } from '../../capture/camera-error';
 import { iconRotation, isSideways, previewCropRect } from '../../capture/crop';
+import { useHeld } from '../../capture/held';
 import { framesAvailable } from '../../capture/histogram';
 import { haptics } from '../../lib/device';
 import { listImports, pickPhotos } from '../../lib/imports';
@@ -89,7 +90,7 @@ export default function CameraScreen() {
     qualityPrioritization: 'balanced',
   });
   const [frameOutput, setFrameOutput] = useState<CameraFrameOutput | null>(null);
-  const orientation = useOrientation('device');
+  const orientation = useHeld();
   const sensors = useFieldSensors(hasPermission);
   const cameraRef = useRef<CameraRef>(null);
   const [prefs, setPrefs] = useCameraPrefs();
@@ -484,7 +485,9 @@ const CameraView = memo(function CameraView(props: {
       exposure={props.exposure}
       onStarted={props.onStarted}
       onStopped={props.onStopped}
-      onError={props.onError}
+      onError={(e) => {
+        if (!tooEarly(e)) props.onError();
+      }}
     />
   );
 });

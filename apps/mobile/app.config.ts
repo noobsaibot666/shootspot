@@ -53,6 +53,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-build-properties',
       {
         android: {
+          // Android 8. Below it the camera library leaves out the frame buffers that the live
+          // look and lens character need, for every phone, not only for old ones.
+          minSdkVersion: 26,
           usesCleartextTraffic: cleartext,
           enableMinifyInReleaseBuilds: false,
           enableShrinkResourcesInReleaseBuilds: false,

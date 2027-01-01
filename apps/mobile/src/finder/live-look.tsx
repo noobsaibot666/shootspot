@@ -33,7 +33,7 @@ export class LiveLook extends Component<Props, { failed: boolean }> {
   render() {
     if (this.state.failed) return null;
     const { LookCamera } = require('./look-camera') as typeof import('./look-camera');
-    const { cameraRef, onFailed: _, ...rest } = this.props;
+    const { cameraRef, ...rest } = this.props;
     // Both camera refs offer focusTo(point), the only thing the viewfinder uses.
     return <LookCamera {...rest} cameraRef={cameraRef as never} />;
   }

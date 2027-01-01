@@ -10,7 +10,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCameraDevice, useCameraPermission, useOrientation } from 'react-native-vision-camera';
+import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
+import { useHeld } from '../../capture/held';
 import { BACK_CAMERA, CameraPermission, FinderCamera } from '../../finder/camera-view';
 import { mainZoom, readPhoneView, type PhoneView } from '../../finder/optics';
 import { getFinder, parseNumber, setFinder } from '../../finder/store';
@@ -43,7 +44,7 @@ function Measure() {
   const [other, setOther] = useState(false);
   const [width, setWidth] = useState(PAPERS[0]!.width);
   const [distance, setDistance] = useState('50');
-  const orientation = useOrientation('device');
+  const orientation = useHeld();
   const [error, setError] = useState<string | null>(null);
   const onStarted = useCallback(() => {
     if (device) setPhone(readPhoneView(device));

@@ -17,15 +17,10 @@ import com.shootspot.app.R
 // (sign-in gate, then the camera or the Feed scoped to Nearby). Copied into the app by
 // plugins/with-android-quick-actions.js; never edit the generated android/ folder.
 
-enum class QuickAction(val path: String, val title: Int, val subtitle: Int, val icon: Int) {
-  SCOUT("scout", R.string.quick_scout, R.string.quick_scout_sub, R.drawable.quick_camera),
-  VIEWFINDER(
-    "viewfinder",
-    R.string.quick_viewfinder,
-    R.string.quick_viewfinder_sub,
-    R.drawable.quick_viewfinder,
-  ),
-  NEARBY("nearby", R.string.quick_nearby, R.string.quick_nearby_sub, R.drawable.quick_pin);
+enum class QuickAction(val path: String, val widget: Int) {
+  SCOUT("scout", R.layout.quick_widget_scout),
+  VIEWFINDER("viewfinder", R.layout.quick_widget_viewfinder),
+  NEARBY("nearby", R.layout.quick_widget_nearby);
 
   fun intent(context: Context): Intent =
     Intent(Intent.ACTION_VIEW, Uri.parse("shootspot://quick/$path"))
@@ -45,11 +40,7 @@ enum class QuickAction(val path: String, val title: Int, val subtitle: Int, val 
 
 abstract class SingleActionWidget(private val action: QuickAction) : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-    val views = RemoteViews(context.packageName, R.layout.quick_widget_single).apply {
-      setImageViewResource(R.id.quick_icon, action.icon)
-      setTextViewText(R.id.quick_title, context.getString(action.title))
-      setTextViewText(R.id.quick_sub, context.getString(action.subtitle))
-      setContentDescription(R.id.quick_root, context.getString(action.title))
+    val views = RemoteViews(context.packageName, action.widget).apply {
       setOnClickPendingIntent(R.id.quick_root, action.pending(context))
     }
     ids.forEach { manager.updateAppWidget(it, views) }

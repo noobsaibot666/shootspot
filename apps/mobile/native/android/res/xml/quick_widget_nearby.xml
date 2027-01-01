@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:description="@string/quick_widget_nearby"
-  android:initialLayout="@layout/quick_widget_single"
+  android:initialLayout="@layout/quick_widget_nearby"
+  android:previewLayout="@layout/quick_widget_nearby"
   android:minWidth="110dp"
   android:minHeight="110dp"
   android:targetCellWidth="2"

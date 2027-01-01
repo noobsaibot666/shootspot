@@ -28,12 +28,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useCameraDevice,
   useCameraPermission,
-  useOrientation,
   usePhotoOutput,
   type CameraRef,
 } from 'react-native-vision-camera';
 import { FocusSquare, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
 import { iconRotation, isSideways } from '../../capture/crop';
+import { useHeld } from '../../capture/held';
 import { toFileUri } from '../../capture/process';
 import { useFieldSensors } from '../../capture/sensors';
 import { cameraBearing, useTilt } from '../../finder/aim';
@@ -121,7 +121,7 @@ function Finder() {
     qualityPrioritization: 'balanced',
   });
   const outputs = useMemo(() => [photoOutput], [photoOutput]);
-  const orientation = useOrientation('device');
+  const orientation = useHeld();
   const cameraRef = useRef<CameraRef>(null);
   const [prefs] = useCameraPrefs();
   const { tilt, above } = useTilt();
