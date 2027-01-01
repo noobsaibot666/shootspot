@@ -524,6 +524,8 @@ export function Sheet(props: {
       animationType="none"
       onRequestClose={() => close()}
       statusBarTranslucent
+      // Keeps the screen underneath the way it is held.
+      supportedOrientations={['portrait', 'landscape']}
     >
       <Animated.View
         style={[

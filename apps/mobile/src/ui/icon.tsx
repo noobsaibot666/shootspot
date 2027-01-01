@@ -94,6 +94,22 @@ const VideoCameraIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/VideoCamera').VideoCameraIcon;
 const WarningCircleIcon: PhosphorIcon =
   require('phosphor-react-native/src/icons/WarningCircle').WarningCircleIcon;
+const BriefcaseMetalIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/BriefcaseMetal').BriefcaseMetalIcon;
+const DeviceMobileIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/DeviceMobile').DeviceMobileIcon;
+const PaletteIcon: PhosphorIcon = require('phosphor-react-native/src/icons/Palette').PaletteIcon;
+const FrameCornersIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/FrameCorners').FrameCornersIcon;
+const SelectionAllIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/SelectionAll').SelectionAllIcon;
+const BoundingBoxIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/BoundingBox').BoundingBoxIcon;
+const ArrowsHorizontalIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/ArrowsHorizontal').ArrowsHorizontalIcon;
+const ArrowsOutLineHorizontalIcon: PhosphorIcon =
+  require('phosphor-react-native/src/icons/ArrowsOutLineHorizontal').ArrowsOutLineHorizontalIcon;
+const FileTextIcon: PhosphorIcon = require('phosphor-react-native/src/icons/FileText').FileTextIcon;
 const XIcon: PhosphorIcon = require('phosphor-react-native/src/icons/X').XIcon;
 const XCircleIcon: PhosphorIcon = require('phosphor-react-native/src/icons/XCircle').XCircleIcon;
 
@@ -163,6 +179,16 @@ const ICONS = {
   up: CaretUpIcon,
   video: VideoCameraIcon,
   viewfinder: CornersOutIcon,
+  bag: BriefcaseMetalIcon,
+  phone: DeviceMobileIcon,
+  palette: PaletteIcon,
+  frame: FrameCornersIcon,
+  safe: SelectionAllIcon,
+  cross: PlusIcon,
+  surround: BoundingBoxIcon,
+  distance: ArrowsHorizontalIcon,
+  zoom: ArrowsOutLineHorizontalIcon,
+  sheet: FileTextIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 type Base = keyof typeof ICONS;

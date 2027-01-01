@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useState } from 'react';
-import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { focalText } from '../../../finder/describe';
 import { shareShotList } from '../../../finder/export';
@@ -19,6 +19,9 @@ import { Body, Button, Field, IconButton, Row, Tap } from '../../../ui';
 export default function ShotListScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  // Held sideways there is room for two, and each frame still fits the height.
+  const columns = win.width > win.height ? 2 : 1;
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useShots();
   const list = state.lists.find((l) => l.id === id);
@@ -80,9 +83,13 @@ export default function ShotListScreen() {
         }}
       />
       <FlatList
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? { gap: space.lg } : undefined}
         style={{ backgroundColor: t.canvas }}
         contentContainerStyle={{
           padding: space.lg,
+          paddingLeft: space.lg + insets.left,
           paddingRight: space.lg + insets.right,
           gap: space.lg,
           paddingBottom: 80,
@@ -130,7 +137,14 @@ export default function ShotListScreen() {
             accessibilityLabel={`Shot ${index + 1}: ${s.title || focalText(s)}`}
             onPress={() => router.push(`/finder/shot/${s.id}`)}
             scaleTo={0.98}
-            style={{ gap: space.sm }}
+            style={{
+              gap: space.sm,
+              flex: 1,
+              maxWidth:
+                columns > 1
+                  ? (win.width - insets.left - insets.right - 3 * space.lg) / 2
+                  : undefined,
+            }}
           >
             <ShotImage shot={s} style={{ borderRadius: radius.tile }} />
             <Row>

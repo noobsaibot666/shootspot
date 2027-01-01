@@ -1,4 +1,5 @@
 import {
+  CAMERAS,
   GENERIC_CAMERA,
   LENSES,
   type CameraFormat,
@@ -48,6 +49,8 @@ export interface SavedLook {
   size: number;
 }
 
+export type Guide = 'none' | 'thirds' | 'golden' | 'spiral';
+
 export interface FinderState {
   kits: Kit[];
   kitId: string;
@@ -59,6 +62,12 @@ export interface FinderState {
   surround: boolean;
   /** Show the action and title safe areas. */
   safeAreas: boolean;
+  /** Composition lines inside the frame. */
+  guide: Guide;
+  /** Which corner the spiral runs into: 0 to 3. */
+  spiral: number;
+  /** Small cross in the middle of the frame. */
+  cross: boolean;
   looks: SavedLook[];
   /** The look in use; strength 0 to 1. */
   look: { id: string; strength: number } | null;
@@ -79,6 +88,20 @@ export const cameraOf = (cam: GearCamera, f: CameraFormat): KitCamera => ({
   h: f.h,
   ...(f.a ? { assumed: true } : {}),
 });
+
+export const cameraName = (cam: GearCamera) =>
+  cam === GENERIC_CAMERA ? 'Sensor size' : `${cam.b} ${cam.m}`;
+
+/** The entry in the camera list that a kit's camera was made from; custom sensors have none. */
+export function gearOf(camera: KitCamera): { cam: GearCamera; format: CameraFormat } | null {
+  for (const cam of CAMERAS) {
+    for (const format of cam.f) {
+      const k = cameraOf(cam, format);
+      if (k.name === camera.name && k.format === camera.format) return { cam, format };
+    }
+  }
+  return null;
+}
 
 /** A series as kit entries: one for its primes, one per zoom. */
 export function lensesOf(s: LensSeries): KitLens[] {
@@ -144,6 +167,9 @@ const DEFAULTS: FinderState = {
   ratio: null,
   surround: true,
   safeAreas: false,
+  guide: 'thirds',
+  spiral: 0,
+  cross: true,
   looks: [],
   look: null,
   mode: 'compare',

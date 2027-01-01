@@ -14,6 +14,7 @@ interface Props {
   character: CharacterParams | null;
   frame: { x: number; y: number };
   sideways: boolean;
+  size: { width: number; height: number };
   onStarted(): void;
   onError(): void;
   /** The graphics part could not start: show the plain image instead. */

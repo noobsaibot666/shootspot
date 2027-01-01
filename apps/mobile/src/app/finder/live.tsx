@@ -35,8 +35,8 @@ import {
 import { FocusSquare, Level, panelStyle, useCameraPrefs } from '../../capture/camera-ui';
 import { iconRotation, isSideways } from '../../capture/crop';
 import { toFileUri } from '../../capture/process';
-import { ScoutCompassOverlay } from '../../capture/scout-compass';
 import { useFieldSensors } from '../../capture/sensors';
+import { cameraBearing, useTilt } from '../../finder/aim';
 import { BACK_CAMERA, CameraPermission, FinderCamera } from '../../finder/camera-view';
 import { saveToCameraRoll } from '../../finder/camera-roll';
 import { cropToFrame } from '../../finder/capture';
@@ -65,6 +65,8 @@ import {
   stepFocal,
   useFinder,
 } from '../../finder/store';
+import { SunPath } from '../../finder/sun';
+import { useReportTurn } from '../../finder/turn';
 import { haptics } from '../../lib/device';
 import { AlwaysDark, camera as c, font } from '../../theme/tokens';
 import { Icon } from '../../ui/icon';
@@ -108,7 +110,10 @@ function KeepAwake() {
 
 function Finder() {
   const insets = useSafeAreaInsets();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  // Screens on top of this one may lie on their side; this one never does.
+  const win = useWindowDimensions();
+  const screenW = Math.min(win.width, win.height);
+  const screenH = Math.max(win.width, win.height);
   const focused = useIsFocused();
   const device = useCameraDevice('back', BACK_CAMERA);
   const photoOutput = usePhotoOutput({
@@ -119,9 +124,12 @@ function Finder() {
   const orientation = useOrientation('device');
   const cameraRef = useRef<CameraRef>(null);
   const [prefs] = useCameraPrefs();
+  const { tilt, above } = useTilt();
   const sensors = useFieldSensors(focused);
   const finder = useFinder();
   const shots = useShots();
+  useReportTurn(orientation);
+  const aim = cameraBearing(sensors.headingDeg, orientation, above);
 
   const [phone, setPhone] = useState<PhoneView | null>(null);
   const [exposure, setExposure] = useState(0);
@@ -354,7 +362,7 @@ function Finder() {
       Animated.timing(blink, { toValue: 1, duration: 50, useNativeDriver: true }),
       Animated.timing(blink, { toValue: 0, duration: 160, useNativeDriver: true }),
     ]).start();
-    const bearing = sensors.headingDeg;
+    const bearing = aim;
     try {
       const file = await photoOutput.capturePhotoToFile(
         { flashMode: 'off', enableShutterSound: true },
@@ -425,14 +433,14 @@ function Finder() {
           ? 'Digital zoom: the image looks softer here than through the real lens.'
           : null;
 
-  const openLens = () => (lens ? setSheet('lens') : router.push('/finder/kit'));
+  const openLens = () => setSheet('lens');
   const settings = {
     camera: (
       <Setting
         name="Camera"
         value={kit.camera.name}
         grow={1.4}
-        onPress={() => router.push('/finder/kit')}
+        onPress={() => setSheet('camera')}
       />
     ),
     lens: (
@@ -535,13 +543,6 @@ function Finder() {
       factor={factor}
     />
   );
-  // The compass covers the part of the live image that is on screen.
-  const shown = {
-    width: Math.min(live.width, stage.width),
-    height: Math.min(live.height, stage.height),
-  };
-  const shownShare = sideways ? shown.height / live.height : shown.width / live.width;
-
   return (
     <View style={styles.root}>
       {sideways ? <StatusBar hidden /> : null}
@@ -560,6 +561,7 @@ function Finder() {
               character={character}
               frame={placed ?? FULL}
               sideways={sideways}
+              size={live}
               onStarted={onStarted}
               onError={onError}
               onFailed={onLookFailed}
@@ -589,32 +591,32 @@ function Finder() {
             accessibilityLabel="Viewfinder. Tap to focus, swipe sideways to change lens, drag up or down for brightness."
           />
         </View>
-        {prefs.compass && phone ? (
-          <Upright orientation={orientation} box={stage}>
-            <View style={styles.center}>
-              <View style={uprightSize(orientation, shown)}>
-                <ScoutCompassOverlay
-                  preview={{ x: 0, y: 0, ...uprightSize(orientation, shown) }}
-                  fix={sensors.fix}
-                  headingDeg={sensors.headingDeg}
-                  headingAccuracy={sensors.headingAccuracy}
-                  viewDeg={tanToDeg(
-                    ((sideways ? phone.at1.x : phone.at1.y) * shownShare) / (placed?.zoom ?? 1),
-                  )}
-                />
-              </View>
-            </View>
-          </Upright>
-        ) : null}
         <Upright orientation={orientation} box={stage}>
           {frame ? (
             <FrameMask
               box={upright}
               frame={frame}
               others={others}
-              grid={prefs.grid}
+              guide={finder.guide}
+              spiral={finder.spiral}
+              cross={finder.cross}
               safeAreas={finder.safeAreas}
               solid={!finder.surround}
+            />
+          ) : null}
+          {prefs.compass && phone ? (
+            <SunPath
+              size={upright}
+              sensors={sensors}
+              bearing={aim}
+              tilt={tilt}
+              scale={
+                sideways
+                  ? (live.height * (placed?.zoom ?? 1)) / (2 * phone.at1.x)
+                  : (live.width * (placed?.zoom ?? 1)) / (2 * phone.at1.y)
+              }
+              // Held sideways, the corners of the image belong to the buttons.
+              top={sideways ? edge.top + 60 : prefs.level ? 34 : 12}
             />
           ) : null}
           {prefs.level ? (
@@ -670,7 +672,7 @@ function Finder() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Camera: ${kit.camera.name}, ${kit.camera.format}`}
-                onPress={() => router.push('/finder/kit')}
+                onPress={() => setSheet('camera')}
                 style={({ pressed }) => [styles.camera, pressed && { opacity: 0.6 }]}
               >
                 <Text numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT} style={styles.cameraName}>

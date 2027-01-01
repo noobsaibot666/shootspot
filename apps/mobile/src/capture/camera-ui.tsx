@@ -1,6 +1,6 @@
 import type { Framing } from '@shootspot/shared';
 import { File, Paths } from 'expo-file-system';
-import { memo, useEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { SensorType, useAnimatedSensor, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -27,27 +27,36 @@ export interface CameraPrefs {
 const PREFS_DEFAULT: CameraPrefs = { grid: true, level: true, histogram: false, compass: false };
 const prefsFile = () => new File(Paths.document, 'camera.json');
 
+let prefs: CameraPrefs | null = null;
+const prefsListeners = new Set<() => void>();
+
+function readPrefs(): CameraPrefs {
+  if (prefs) return prefs;
+  prefs = PREFS_DEFAULT;
+  try {
+    const f = prefsFile();
+    if (f.exists) prefs = { ...PREFS_DEFAULT, ...(JSON.parse(f.textSync()) as object) };
+  } catch {}
+  return prefs;
+}
+
+function updatePrefs(next: Partial<CameraPrefs>) {
+  prefs = { ...readPrefs(), ...next };
+  prefsListeners.forEach((fn) => fn());
+  try {
+    const f = prefsFile();
+    if (!f.exists) f.create({ overwrite: true });
+    void f.write(JSON.stringify(prefs));
+  } catch {}
+}
+
+/** One state for the whole app: a switch in a panel has to reach the image behind it. */
 export function useCameraPrefs(): [CameraPrefs, (next: Partial<CameraPrefs>) => void] {
-  const [prefs, setPrefs] = useState<CameraPrefs>(PREFS_DEFAULT);
-  useEffect(() => {
-    void (async () => {
-      try {
-        const f = prefsFile();
-        if (f.exists) setPrefs({ ...PREFS_DEFAULT, ...(JSON.parse(await f.text()) as object) });
-      } catch {}
-    })();
-  }, []);
-  const update = (next: Partial<CameraPrefs>) =>
-    setPrefs((p) => {
-      const merged = { ...p, ...next };
-      try {
-        const f = prefsFile();
-        if (!f.exists) f.create({ overwrite: true });
-        void f.write(JSON.stringify(merged));
-      } catch {}
-      return merged;
-    });
-  return [prefs, update];
+  const state = useSyncExternalStore((fn) => {
+    prefsListeners.add(fn);
+    return () => prefsListeners.delete(fn);
+  }, readPrefs);
+  return [state, updatePrefs];
 }
 
 // MARK: - Framing (16:9 · 1:1), top left

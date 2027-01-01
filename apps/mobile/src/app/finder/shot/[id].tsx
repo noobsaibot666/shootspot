@@ -1,6 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveToCameraRoll } from '../../../finder/camera-roll';
 import { shotFacts } from '../../../finder/describe';
@@ -14,6 +14,7 @@ import { Field, ListRow, Row, Sheet, SheetAction } from '../../../ui';
 export default function ShotScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useShots();
   const shot = state.shots[id];
@@ -50,10 +51,22 @@ export default function ShotScreen() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      contentContainerStyle={{ paddingBottom: 80, gap: space.lg, paddingRight: insets.right }}
+      contentContainerStyle={{
+        paddingBottom: 80,
+        gap: space.lg,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
     >
       <Stack.Screen options={{ title: `Shot ${list.shotIds.indexOf(id) + 1}` }} />
-      <ShotImage shot={shot} />
+      {/* Held sideways, the whole frame stays visible. */}
+      <ShotImage
+        shot={shot}
+        style={{
+          alignSelf: 'center',
+          width: Math.min(win.width - insets.left - insets.right, win.height * 0.7 * shot.aspect),
+        }}
+      />
       <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
         <Field
           label="Title"

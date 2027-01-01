@@ -162,3 +162,10 @@ export const BUILT_IN_LOOKS: readonly { id: string; name: string; fn: (c: Rgb) =
     },
   },
 ];
+
+/** What a look turns one colour into (each channel 0 to 1). */
+export function lookAt({ rgba, size, cols, width }: LookTable, c: Rgb): Rgb {
+  const [r, g, b] = c.map((v) => Math.round(v * (size - 1))) as [number, number, number];
+  const at = ((Math.floor(b / cols) * size + g) * width + (b % cols) * size + r) * 4;
+  return [rgba[at]! / 255, rgba[at + 1]! / 255, rgba[at + 2]! / 255];
+}

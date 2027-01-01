@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAMERAS,
+  FRAME_LINES,
   GENERIC_CAMERA,
   LENSES,
   calibrationFactor,
@@ -8,6 +9,8 @@ import {
   degToTan,
   characterOf,
   frameOnPhone,
+  frameOnSensor,
+  goldenSpiral,
   placeFrame,
   sceneFocal,
   fullFrameEquivalent,
@@ -170,5 +173,50 @@ describe('gear data', () => {
       for (const [wide, tele] of l.zoom ?? []) expect(wide, l.id).toBeLessThan(tele);
       if (l.b !== 'Generic') expect(l.src, l.id).toMatch(/^https:/);
     }
+  });
+});
+
+describe('frameOnSensor', () => {
+  it('cuts height for wide frames and width for tall ones', () => {
+    const scope = frameOnSensor({ w: 24, h: 18 }, 1, 2.4);
+    expect(scope.w).toBeCloseTo(24);
+    expect(scope.h).toBeCloseTo(10);
+    const tall = frameOnSensor({ w: 24, h: 16 }, 1, 0.5);
+    expect(tall.w).toBeCloseTo(8);
+    expect(tall.share).toBeCloseTo(1 / 3);
+  });
+  it('takes the squeeze out again for anamorphic lenses', () => {
+    // 2x on a 4:3 area makes 2.67; 2.4 of it keeps the height and loses some width.
+    const a = frameOnSensor({ w: 24, h: 18 }, 2, 2.4);
+    expect(a.h).toBeCloseTo(18);
+    expect(a.w).toBeCloseTo(21.6);
+  });
+  it('uses everything without a frame line', () => {
+    expect(frameOnSensor({ w: 36, h: 24 }, 1, null)).toEqual({ w: 36, h: 24, share: 1 });
+  });
+});
+
+describe('FRAME_LINES', () => {
+  it('has one entry per shape, so the chosen one is always clear', () => {
+    expect(new Set(FRAME_LINES.map((f) => f.ratio)).size).toBe(FRAME_LINES.length);
+    expect(new Set(FRAME_LINES.map((f) => f.label)).size).toBe(FRAME_LINES.length);
+  });
+});
+
+describe('goldenSpiral', () => {
+  it('is one smooth line inside the frame that ends near the golden point', () => {
+    const p = goldenSpiral();
+    for (const q of p) {
+      expect(q.x).toBeGreaterThanOrEqual(-1e-9);
+      expect(q.x).toBeLessThanOrEqual(1 + 1e-9);
+      expect(q.y).toBeGreaterThanOrEqual(-1e-9);
+      expect(q.y).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    for (let i = 1; i < p.length; i++) {
+      expect(Math.hypot(p[i]!.x - p[i - 1]!.x, p[i]!.y - p[i - 1]!.y)).toBeLessThan(0.17);
+    }
+    expect(p.at(-1)!.x).toBeCloseTo(0.724, 1);
+    expect(p.at(-1)!.y).toBeCloseTo(0.724, 1);
+    expect(goldenSpiral(3).at(-1)!.x).toBeCloseTo(1 - p.at(-1)!.x);
   });
 });

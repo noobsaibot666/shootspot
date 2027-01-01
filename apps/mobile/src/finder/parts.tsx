@@ -1,11 +1,13 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { CameraOrientation } from 'react-native-vision-camera';
-import { Grid } from '../capture/camera-ui';
 import { iconRotation, isSideways } from '../capture/crop';
 import { haptics } from '../lib/device';
 import { camera as c, font } from '../theme/tokens';
 import { Icon, type IconName } from '../ui/icon';
-import { mm } from './store';
+import { GUIDE_AT, spiralPath } from './glyphs';
+import { mm, type Guide } from './store';
 
 /** The controls around the image have a fixed height; larger system text stops here. */
 export const MAX_TEXT = 1.3;
@@ -55,7 +57,9 @@ export function FrameMask(props: {
   frame: Size;
   /** Frames of the next wider and longer lens. */
   others: { focal: number; frame: Size }[];
-  grid: boolean;
+  guide: Guide;
+  spiral: number;
+  cross: boolean;
   safeAreas: boolean;
   /** Hide what lies outside the frame instead of darkening it. */
   solid: boolean;
@@ -91,10 +95,55 @@ export function FrameMask(props: {
             <View key={k} style={[styles.safe, rect({ width: width * k, height: height * k })]} />
           ))
         : null}
-      {props.grid ? <Grid rect={{ left, top, width, height }} /> : null}
+      <View style={{ position: 'absolute', left, top }}>
+        <FrameLines {...props} width={width} height={height} />
+      </View>
     </View>
   );
 }
+
+/** Corner marks, centre cross and composition lines: light over a dark edge, for any image. */
+const FrameLines = memo(function FrameLines(props: {
+  width: number;
+  height: number;
+  guide: Guide;
+  spiral: number;
+  cross: boolean;
+}) {
+  const { width: w, height: h, guide } = props;
+  const inset = 1.5;
+  const arm = Math.min(22, w / 6, h / 6);
+  const corners = [
+    `M${inset} ${arm}V${inset}H${arm}`,
+    `M${w - arm} ${inset}H${w - inset}V${arm}`,
+    `M${w - inset} ${h - arm}V${h - inset}H${w - arm}`,
+    `M${arm} ${h - inset}H${inset}V${h - arm}`,
+  ].join('');
+  const cross = `M${w / 2 - 9} ${h / 2}h18M${w / 2} ${h / 2 - 9}v18`;
+  const lines =
+    guide === 'none'
+      ? null
+      : guide === 'spiral'
+        ? spiralPath(w, h, props.spiral)
+        : GUIDE_AT[guide].map((k) => `M${w * k} 0V${h}M0 ${h * k}H${w}`).join('');
+  return (
+    <Svg width={w} height={h}>
+      {lines ? (
+        <>
+          <Path d={lines} stroke="rgba(0,0,0,0.4)" strokeWidth={3} fill="none" />
+          <Path d={lines} stroke="rgba(255,255,255,0.85)" strokeWidth={1.25} fill="none" />
+        </>
+      ) : null}
+      {props.cross ? (
+        <>
+          <Path d={cross} stroke="rgba(0,0,0,0.4)" strokeWidth={3} />
+          <Path d={cross} stroke={c.control} strokeWidth={1.25} />
+        </>
+      ) : null}
+      <Path d={corners} stroke={c.control} strokeWidth={3} fill="none" />
+    </Svg>
+  );
+});
 
 /** ‹ 35 mm ›: arrows change the lens, the number opens every focal length. */
 export function Stepper(props: {
@@ -235,7 +284,7 @@ export function RoundButton(props: { icon: IconName; label: string; onPress(): v
 
 const styles = StyleSheet.create({
   mask: { position: 'absolute', backgroundColor: c.mask },
-  frame: { position: 'absolute', borderWidth: 1.5, borderColor: c.guide },
+  frame: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   other: {
     position: 'absolute',
     borderWidth: 1,

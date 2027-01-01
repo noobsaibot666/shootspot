@@ -1,28 +1,56 @@
-import { BUILT_IN_LOOKS, CHARACTERS, FRAME_LINES, LENSES, LookError } from '@shootspot/shared/gear';
+import {
+  BUILT_IN_LOOKS,
+  CAMERAS,
+  CHARACTERS,
+  FRAME_LINES,
+  GENERIC_CAMERA,
+  LENSES,
+  LookError,
+  frameOnSensor,
+  type CameraFormat,
+  type GearCamera,
+} from '@shootspot/shared/gear';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useCameraPrefs } from '../capture/camera-ui';
 import { camera as c, space, type, useTheme } from '../theme/tokens';
-import { Chip, Heading, IconButton, Label, ListRow, Sheet, SheetAction, SheetScope } from '../ui';
+import {
+  Chip,
+  Heading,
+  IconButton,
+  ListRow,
+  Mono,
+  Sheet,
+  SheetAction,
+  SheetScope,
+  Tap,
+} from '../ui';
 import { Icon } from '../ui/icon';
-import { deleteLook, importLook } from './looks';
+import { CharacterGlyph, GlassGlyph, GuideGlyph, RatioGlyph, SensorGlyph } from './glyphs';
+import { deleteLook, importLook, lookSwatch } from './looks';
+import { Group, Hint, PickRow, Segments, Tile, Tiles } from './panel-ui';
 import {
   activeKit,
   activeLens,
+  cameraOf,
+  gearOf,
   lensRange,
   lensType,
   lensesOf,
   mm,
   mountLens,
   setFinder,
+  updateKit,
   useFinder,
+  type Guide,
   type KitLens,
 } from './store';
 
-export type PanelName = 'lens' | 'character' | 'look' | 'frame' | 'options';
+export type PanelName = 'camera' | 'lens' | 'character' | 'look' | 'frame' | 'options';
 
 const TITLES: Record<PanelName, string> = {
+  camera: 'Camera',
   lens: 'Lens',
   character: 'Lens character',
   look: 'Look',
@@ -48,7 +76,9 @@ export function Panel(props: {
   const { name, onClose } = props;
   const t = useTheme();
   const body =
-    name === 'lens' ? (
+    name === 'camera' ? (
+      <CameraPanel />
+    ) : name === 'lens' ? (
       <LensPanel />
     ) : name === 'character' ? (
       <CharacterPanel />
@@ -63,7 +93,9 @@ export function Panel(props: {
     return (
       <Sheet visible={!!name} onClose={onClose} clear={!!name && CLEAR.includes(name)}>
         {name ? <Title>{TITLES[name]}</Title> : null}
-        <ScrollView style={{ maxHeight: props.maxHeight }}>{body}</ScrollView>
+        <ScrollView key={name} style={{ maxHeight: props.maxHeight }}>
+          {body}
+        </ScrollView>
       </Sheet>
     );
   }
@@ -80,7 +112,7 @@ export function Panel(props: {
         accessibilityViewIsModal
         style={[
           styles.side,
-          { backgroundColor: t.surface, width: 340 + props.edge.right },
+          { backgroundColor: t.surface, width: 372 + props.edge.right },
           { paddingRight: props.edge.right },
         ]}
       >
@@ -110,139 +142,332 @@ function focalsOf(l: KitLens): number[] {
   return [from, ...MARKS.filter((v) => v > from && v < to), to];
 }
 
-/** About one focal length chip with its gap: the row opens near the one in use. */
-const FOCAL_CHIP = 84;
+/** One focal length with its gap: the row opens near the one in use. */
+const FOCAL = 60;
 
+const lensFacts = (l: KitLens) => `${lensType(l)} · ${lensRange(l)}`;
+const glass = (l: { squeeze: number }) => (color: string) => (
+  <GlassGlyph anamorphic={l.squeeze > 1} color={color} />
+);
+
+/** What is on the camera, what is in the kit, and everything else by type: in that order. */
 function LensPanel() {
+  const t = useTheme();
   const finder = useFinder();
   const kit = activeKit(finder);
   const lens = activeLens(finder);
   const [anamorphic, setAnamorphic] = useState((lens?.squeeze ?? 1) > 1);
   const [zoom, setZoom] = useState(!!lens?.zoom);
-  // The kit first, then everything else of this type; a tap puts it on the camera.
-  const sets = useMemo(() => {
-    const fits = (l: KitLens) => l.squeeze > 1 === anamorphic && !!l.zoom === zoom;
-    const own = kit.lenses.filter(fits);
-    const ids = new Set(kit.lenses.map((l) => l.id));
-    return { own, more: LENSES.flatMap(lensesOf).filter((l) => fits(l) && !ids.has(l.id)) };
+  const more = useMemo(() => {
+    const own = new Set(kit.lenses.map((l) => l.id));
+    return LENSES.flatMap(lensesOf).filter(
+      (l) => l.squeeze > 1 === anamorphic && !!l.zoom === zoom && !own.has(l.id),
+    );
   }, [kit.lenses, anamorphic, zoom]);
   const focals = lens ? focalsOf(lens) : [];
-  const row = (l: KitLens) => (
-    <ListRow
-      key={l.id}
-      label={l.name}
-      value={[l.squeeze > 1 ? `${l.squeeze}×` : null, l.zoom ? null : lensRange(l)]
-        .filter(Boolean)
-        .join('  ')}
-      mono
-      selected={l.id === lens?.id}
-      onPress={() => mountLens(l)}
-    />
-  );
   return (
     <>
-      <Section title="Lens type">
-        <View style={styles.chips}>
-          <Chip label="Spherical" selected={!anamorphic} onPress={() => setAnamorphic(false)} />
-          <Chip label="Anamorphic" selected={anamorphic} onPress={() => setAnamorphic(true)} />
-          <View style={styles.gap} />
-          <Chip label="Primes" selected={!zoom} onPress={() => setZoom(false)} />
-          <Chip label="Zooms" selected={zoom} onPress={() => setZoom(true)} />
-        </View>
-      </Section>
       {lens ? (
-        <Section title={`${lens.name} · ${lensRange(lens)}`}>
+        <Group icon="ruler" title="Focal length" detail="mm">
           <ScrollView
             key={lens.id}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentOffset={{ x: Math.max(0, focals.indexOf(finder.focal) - 1) * FOCAL_CHIP, y: 0 }}
-            contentContainerStyle={[styles.chips, { flexWrap: 'nowrap' }]}
+            contentOffset={{ x: Math.max(0, focals.indexOf(finder.focal) - 2) * FOCAL, y: 0 }}
+            contentContainerStyle={{ gap: space.sm }}
           >
-            {focals.map((v) => (
-              <Chip
-                key={v}
-                label={`${mm(v)} mm`}
-                selected={v === finder.focal}
-                onPress={() => setFinder({ focal: v })}
-              />
-            ))}
+            {focals.map((v) => {
+              const on = v === finder.focal;
+              return (
+                <Tap
+                  key={v}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${mm(v)} millimetres`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setFinder({ focal: v })}
+                  scaleTo={0.95}
+                  style={[styles.focal, { backgroundColor: on ? t.ink : t.raised }]}
+                >
+                  <Mono style={{ color: on ? t.onInk : t.ink, fontSize: 16, fontWeight: '700' }}>
+                    {mm(v)}
+                  </Mono>
+                </Tap>
+              );
+            })}
           </ScrollView>
-        </Section>
+        </Group>
       ) : null}
-      {sets.own.length ? (
-        <Section title="In your kit">
-          <View style={styles.rows}>{sets.own.map(row)}</View>
-        </Section>
-      ) : null}
-      <Section title={sets.own.length ? 'More lenses' : 'Lenses'}>
-        <View style={styles.rows}>
-          {sets.more.length ? (
-            sets.more.map(row)
-          ) : (
-            <Text style={styles.text}>No others of this type in the list.</Text>
-          )}
-        </View>
-      </Section>
-      <SheetAction
-        icon="add"
-        label="Edit kit or add your own lens"
-        onPress={() => router.push('/finder/kit')}
-      />
-    </>
-  );
-}
-
-function CharacterPanel() {
-  const t = useTheme();
-  const { character } = useFinder();
-  return (
-    <>
-      {CHARACTERS.map((x) => {
-        const on = x.id === character;
-        return (
-          <Pressable
-            key={x.id}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${x.name}. ${x.text}`}
-            onPress={() => setFinder({ character: x.id })}
-            style={({ pressed }) => [styles.character, pressed && { opacity: 0.6 }]}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[type.bodyStrong, { color: t.ink }]}>{x.name}</Text>
-              <Text style={[type.caption, { color: t.muted }]}>{x.text}</Text>
-            </View>
-            {on ? <Icon name="done.fill" size={20} color={t.ink} /> : null}
-          </Pressable>
-        );
-      })}
-      <Text style={styles.disclaimer}>
-        Simulated and saved in the photo. It shows a type of lens, not a measurement of the lens in
-        your kit.
-      </Text>
-    </>
-  );
-}
-
-function FramePanel() {
-  const { ratio } = useFinder();
-  return (
-    <>
-      <View style={styles.chips}>
-        {FRAME_LINES.map((f) => (
-          <Chip
-            key={f.label}
-            label={f.label}
-            selected={f.ratio === ratio}
-            onPress={() => setFinder({ ratio: f.ratio })}
+      <Group
+        icon="bag"
+        title="In your kit"
+        detail={kit.lenses.length === 1 ? '1 lens set' : `${kit.lenses.length} lens sets`}
+      >
+        {kit.lenses.map((l) => (
+          <PickRow
+            key={l.id}
+            art={glass(l)}
+            title={l.name}
+            sub={lensFacts(l)}
+            selected={l.id === lens?.id}
+            onPress={() => mountLens(l)}
           />
         ))}
+      </Group>
+      <Group icon="add" title="Add to your kit">
+        <Segments
+          label="Glass"
+          value={anamorphic ? 'a' : 's'}
+          onChange={(v) => setAnamorphic(v === 'a')}
+          options={[
+            {
+              id: 's',
+              label: 'Spherical',
+              art: (color) => <GlassGlyph anamorphic={false} color={color} size={18} />,
+            },
+            {
+              id: 'a',
+              label: 'Anamorphic',
+              art: (color) => <GlassGlyph anamorphic color={color} size={18} />,
+            },
+          ]}
+        />
+        <Segments
+          label="Primes or zooms"
+          value={zoom ? 'z' : 'p'}
+          onChange={(v) => setZoom(v === 'z')}
+          options={[
+            {
+              id: 'p',
+              label: 'Primes',
+              art: (color) => <Icon name="aperture" size={18} color={color} />,
+            },
+            {
+              id: 'z',
+              label: 'Zooms',
+              art: (color) => <Icon name="zoom" size={18} color={color} />,
+            },
+          ]}
+        />
+        {more.length ? (
+          more.map((l) => (
+            <PickRow
+              key={l.id}
+              art={glass(l)}
+              title={l.name}
+              sub={lensRange(l)}
+              trailing="add"
+              onPress={() => mountLens(l)}
+            />
+          ))
+        ) : (
+          <Hint>All lenses of this type are in your kit.</Hint>
+        )}
+      </Group>
+      <View style={styles.actions}>
+        <SheetAction icon="edit" label="Edit kit" onPress={() => router.push('/finder/kit')} />
+        <SheetAction
+          icon="search"
+          label="Search or add your own"
+          onPress={() => router.push('/finder/lens')}
+        />
       </View>
-      <Text style={styles.disclaimer}>Full shows the whole recording format.</Text>
     </>
   );
 }
+
+/** The makes most sets use first; the rest by name. */
+const MAKES = (() => {
+  const first = ['ARRI', 'Sony', 'RED', 'Canon', 'Blackmagic', 'Panasonic', 'Fujifilm', 'Nikon'];
+  const all = [...new Set(CAMERAS.map((cam) => cam.b))];
+  return [...first, ...all.filter((b) => !first.includes(b)).sort()];
+})();
+
+/** Camera, recording format and kit, without leaving the image. */
+function CameraPanel() {
+  const t = useTheme();
+  const finder = useFinder();
+  const kit = activeKit(finder);
+  const used = useMemo(() => gearOf(kit.camera), [kit.camera]);
+  const [make, setMake] = useState(used?.cam.b ?? MAKES[0]!);
+  const choose = (cam: GearCamera, format: CameraFormat) =>
+    updateKit(kit.id, { camera: cameraOf(cam, format) });
+  return (
+    <>
+      <Group icon="video" title={kit.camera.name}>
+        <View style={[styles.sensor, { backgroundColor: t.raised }]}>
+          <SensorGlyph
+            sensor={SUPER35}
+            used={kit.camera}
+            width={84}
+            height={56}
+            color={t.ink}
+            muted={t.muted}
+          />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[type.bodyStrong, { color: t.ink }]}>{kit.camera.format}</Text>
+            <Mono style={{ color: t.muted }}>
+              {mm(kit.camera.w)} × {mm(kit.camera.h)} mm
+            </Mono>
+            <Text style={[type.caption, { color: t.muted }]}>Dashed: Super 35</Text>
+          </View>
+        </View>
+      </Group>
+      {used && used.cam.f.length > 1 ? (
+        <Group icon="frame" title="Recording format" detail="mm">
+          {used.cam.f.map((f) => (
+            <PickRow
+              key={f.n}
+              title={f.n}
+              sub={`${mm(f.w)} × ${mm(f.h)} mm`}
+              selected={f === used.format}
+              onPress={() => choose(used.cam, f)}
+            />
+          ))}
+        </Group>
+      ) : null}
+      {finder.kits.length > 1 ? (
+        <Group icon="bag" title="Your kits">
+          {finder.kits.map((k) => (
+            <PickRow
+              key={k.id}
+              title={k.name.trim() || 'Unnamed kit'}
+              sub={k.camera.name}
+              selected={k.id === kit.id}
+              onPress={() => setFinder({ kitId: k.id })}
+            />
+          ))}
+        </Group>
+      ) : null}
+      <Group icon="camera" title="Change camera">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: space.sm, paddingVertical: 2 }}
+        >
+          {MAKES.map((b) => (
+            <Chip key={b} label={b} selected={b === make} onPress={() => setMake(b)} />
+          ))}
+        </ScrollView>
+        {CAMERAS.filter((cam) => cam.b === make).map((cam) => (
+          <PickRow
+            key={cam.m}
+            title={cam === GENERIC_CAMERA ? 'Sensor size' : cam.m}
+            sub={
+              cam.f.length > 1
+                ? `${cam.f.length} formats`
+                : `${mm(cam.f[0]!.w)} × ${mm(cam.f[0]!.h)} mm`
+            }
+            selected={cam === used?.cam}
+            onPress={() => choose(cam, cam.f[0]!)}
+          />
+        ))}
+      </Group>
+      <View style={styles.actions}>
+        <SheetAction icon="edit" label="Edit kit" onPress={() => router.push('/finder/kit')} />
+        <SheetAction
+          icon="search"
+          label="Search or enter a sensor size"
+          onPress={() => router.push('/finder/camera')}
+        />
+      </View>
+    </>
+  );
+}
+/** A size every crew knows, to compare the chosen format with. */
+const SUPER35 = { w: 24.89, h: 18.66 };
+
+function CharacterPanel() {
+  const { character } = useFinder();
+  const chosen = CHARACTERS.find((x) => x.id === character);
+  return (
+    <Group icon="aperture" title="How the glass draws">
+      <Tiles columns={3}>
+        {CHARACTERS.map((x) => (
+          <Tile
+            key={x.id}
+            title={x.name}
+            selected={x.id === character}
+            onPress={() => setFinder({ character: x.id })}
+            art={(color) => <CharacterGlyph id={x.id} color={color} />}
+            accessibilityLabel={`${x.name}. ${x.text}`}
+          />
+        ))}
+      </Tiles>
+      <Hint>{chosen?.text}</Hint>
+      <Hint>
+        Simulated and saved in the photo. It shows a type of lens, not a measurement of the lens in
+        your kit.
+      </Hint>
+    </Group>
+  );
+}
+
+const FRAME_GROUPS = [
+  { id: 'cinema', title: 'Cinema', icon: 'film' },
+  { id: 'screen', title: 'TV and photo', icon: 'video' },
+  { id: 'social', title: 'Social', icon: 'phone' },
+] as const;
+
+function FramePanel() {
+  const t = useTheme();
+  const finder = useFinder();
+  const { camera } = activeKit(finder);
+  const squeeze = activeLens(finder)?.squeeze ?? 1;
+  const own = (camera.w * squeeze) / camera.h;
+  const line = FRAME_LINES.find((f) => f.ratio === finder.ratio);
+  const used = frameOnSensor(camera, squeeze, finder.ratio);
+  return (
+    <>
+      <View style={[styles.sensor, styles.sensorTop, { backgroundColor: t.raised }]}>
+        <SensorGlyph
+          sensor={camera}
+          used={used}
+          width={104}
+          height={64}
+          color={t.ink}
+          muted={t.muted}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.headline, { color: t.ink }]}>
+            {(finder.ratio ?? own).toFixed(2)}:1
+          </Text>
+          <Text numberOfLines={2} style={[type.caption, { color: t.muted }]}>
+            {line?.use ?? 'Own shape'}
+          </Text>
+          <Mono style={{ color: t.muted }}>
+            {mm(used.w)} × {mm(used.h)} mm
+          </Mono>
+          <Text style={[type.caption, { color: t.muted }]}>
+            {Math.round(used.share * 100)}% of the sensor area
+          </Text>
+        </View>
+      </View>
+      {FRAME_GROUPS.map((g) => (
+        <Group key={g.id} icon={g.icon} title={g.title}>
+          <Tiles columns={3}>
+            {FRAME_LINES.filter((f) => f.group === g.id).map((f) => (
+              <Tile
+                key={f.label}
+                title={f.label}
+                sub={f.use}
+                selected={f.ratio === finder.ratio}
+                onPress={() => setFinder({ ratio: f.ratio })}
+                art={(color) => <RatioGlyph ratio={f.ratio ?? own} color={color} />}
+              />
+            ))}
+          </Tiles>
+        </Group>
+      ))}
+    </>
+  );
+}
+
+const STRENGTHS = [
+  { id: '0.25', label: '25%' },
+  { id: '0.5', label: '50%' },
+  { id: '0.75', label: '75%' },
+  { id: '1', label: '100%' },
+] as const;
 
 function LookPanel() {
   const { look, looks } = useFinder();
@@ -265,87 +490,149 @@ function LookPanel() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => deleteLook(id) },
     ]);
+  const tile = (l: { id: string | null; name: string }) => (
+    <Tile
+      key={l.id ?? 'none'}
+      title={l.name}
+      selected={l.id === (look?.id ?? null)}
+      onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
+      artHeight={34}
+      art={() => (
+        <View style={styles.swatch}>
+          {lookSwatch(l.id).map((color, i) => (
+            <View key={i} style={{ flex: 1, backgroundColor: color }} />
+          ))}
+        </View>
+      )}
+    />
+  );
 
   return (
     <>
-      <View style={styles.chips}>
-        {[{ id: null, name: 'No look' }, ...looks, ...BUILT_IN_LOOKS].map((l) => (
-          <Chip
-            key={l.id ?? 'none'}
-            label={l.name}
-            selected={l.id === (look?.id ?? null)}
-            onPress={() => setFinder({ look: l.id ? { id: l.id, strength } : null })}
-          />
-        ))}
-      </View>
+      <Group icon="palette" title="Looks">
+        <Tiles columns={2}>{[{ id: null, name: 'No look' }, ...BUILT_IN_LOOKS].map(tile)}</Tiles>
+      </Group>
       {look ? (
-        <Section title="Strength">
-          <View style={styles.chips}>
-            {[0.25, 0.5, 0.75, 1].map((v) => (
-              <Chip
-                key={v}
-                label={`${v * 100}%`}
-                selected={strength === v}
-                onPress={() => setFinder({ look: { id: look.id, strength: v } })}
-              />
-            ))}
-          </View>
-        </Section>
+        <Group icon="filters" title="Strength">
+          <Segments
+            label="Strength"
+            options={STRENGTHS}
+            value={String(strength) as (typeof STRENGTHS)[number]['id']}
+            onChange={(v) => setFinder({ look: { id: look.id, strength: Number(v) } })}
+          />
+        </Group>
       ) : null}
-      {own ? (
-        <SheetAction
-          icon="trash"
-          label={`Delete ${own.name}`}
-          onPress={() => remove(own.id, own.name)}
+      <Group icon="folder" title="Your own">
+        {looks.length ? <Tiles columns={2}>{looks.map(tile)}</Tiles> : null}
+        <PickRow
+          title="Add a .cube file"
+          sub="Made for normal (Rec.709) video"
+          trailing="add"
+          onPress={() => void add()}
         />
-      ) : null}
-      <SheetAction icon="add" label="Add a .cube file" onPress={() => void add()} />
-      <Text style={styles.disclaimer}>
-        Use looks made for normal (Rec.709) video. Tables made for log footage look too strong here.
-      </Text>
+        {own ? (
+          <PickRow
+            title={`Delete ${own.name}`}
+            trailing="trash"
+            onPress={() => remove(own.id, own.name)}
+          />
+        ) : null}
+      </Group>
     </>
   );
 }
+
+const GUIDES: readonly { id: Guide; name: string }[] = [
+  { id: 'none', name: 'None' },
+  { id: 'thirds', name: 'Thirds' },
+  { id: 'golden', name: 'Golden' },
+  { id: 'spiral', name: 'Spiral' },
+];
 
 function OptionsPanel({ factor }: { factor: number | undefined }) {
   const finder = useFinder();
   const [prefs, setPrefs] = useCameraPrefs();
   return (
     <>
-      <View style={styles.rows}>
-        <ListRow
-          label="Save to camera roll"
-          on={finder.cameraRoll}
-          onPress={() => setFinder({ cameraRoll: !finder.cameraRoll })}
-        />
-        <ListRow
-          label="Show surroundings"
-          on={finder.surround}
-          onPress={() => setFinder({ surround: !finder.surround })}
-        />
-        <ListRow label="Grid" on={prefs.grid} onPress={() => setPrefs({ grid: !prefs.grid })} />
-        <ListRow
-          label="Safe areas"
-          on={finder.safeAreas}
-          onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
-        />
-        <ListRow label="Level" on={prefs.level} onPress={() => setPrefs({ level: !prefs.level })} />
-        <ListRow
-          label="Sun compass"
-          on={prefs.compass}
-          onPress={() => setPrefs({ compass: !prefs.compass })}
-        />
-      </View>
+      <Group icon="grid" title="Composition lines">
+        <Tiles columns={4}>
+          {GUIDES.map((g) => (
+            <Tile
+              key={g.id}
+              title={g.name}
+              selected={g.id === finder.guide}
+              artHeight={30}
+              // A second tap on the spiral turns it into the next corner.
+              onPress={() =>
+                setFinder(
+                  g.id === 'spiral' && finder.guide === 'spiral'
+                    ? { spiral: (finder.spiral + 1) % 4 }
+                    : { guide: g.id },
+                )
+              }
+              art={(color) => <GuideGlyph guide={g.id} corner={finder.spiral} color={color} />}
+            />
+          ))}
+        </Tiles>
+        {finder.guide === 'golden' ? <Hint>Golden ratio: lines at 38% and 62%.</Hint> : null}
+        {finder.guide === 'spiral' ? <Hint>Tap Spiral again to turn it.</Hint> : null}
+      </Group>
+      <Group icon="viewfinder" title="On the image">
+        <View style={styles.rows}>
+          <ListRow
+            icon="cross"
+            label="Centre cross"
+            on={finder.cross}
+            onPress={() => setFinder({ cross: !finder.cross })}
+          />
+          <ListRow
+            icon="safe"
+            label="Safe areas"
+            on={finder.safeAreas}
+            onPress={() => setFinder({ safeAreas: !finder.safeAreas })}
+          />
+          <ListRow
+            icon="level"
+            label="Level"
+            on={prefs.level}
+            onPress={() => setPrefs({ level: !prefs.level })}
+          />
+          <ListRow
+            icon="sun"
+            label="Sun path"
+            on={prefs.compass}
+            onPress={() => setPrefs({ compass: !prefs.compass })}
+          />
+          <ListRow
+            icon="surround"
+            label="Show surroundings"
+            on={finder.surround}
+            onPress={() => setFinder({ surround: !finder.surround })}
+          />
+        </View>
+      </Group>
+      <Group icon="camera" title="Shots and phone">
+        <View style={styles.rows}>
+          <ListRow
+            icon="gallery"
+            label="Save to camera roll"
+            on={finder.cameraRoll}
+            onPress={() => setFinder({ cameraRoll: !finder.cameraRoll })}
+          />
+        </View>
+      </Group>
       <SheetAction
         icon="ruler"
         label="Calibrate this phone"
-        value={factor ? 'Calibrated' : undefined}
+        value={factor ? 'Done' : undefined}
         onPress={() => router.push('/finder/calibrate')}
       />
-      <Text style={styles.disclaimer}>
-        Framing follows the camera and lens data. Depth of field is the phone’s, and lens character
-        is simulated.
-      </Text>
+      <View style={{ paddingHorizontal: space.lg }}>
+        <Hint>
+          Framing follows the camera and lens data. Depth of field is the phone’s, and lens
+          character is simulated.
+        </Hint>
+      </View>
     </>
   );
 }
@@ -354,17 +641,6 @@ function Title({ children }: { children: string }) {
   return (
     <View style={{ paddingHorizontal: space.xl, paddingVertical: space.sm }}>
       <Heading>{children}</Heading>
-    </View>
-  );
-}
-
-function Section(props: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={{ paddingTop: space.md }}>
-      <View style={{ paddingHorizontal: space.xl }}>
-        <Label>{props.title}</Label>
-      </View>
-      {props.children}
     </View>
   );
 }
@@ -385,32 +661,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: space.xl,
+    paddingLeft: space.lg + space.xs,
     paddingRight: space.sm,
     paddingTop: space.sm,
   },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  focal: {
+    width: FOCAL - space.sm,
+    height: 44,
+    borderRadius: 12,
     alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingVertical: space.sm,
+    justifyContent: 'center',
   },
-  gap: { width: space.sm },
-  rows: { paddingHorizontal: space.sm },
-  character: {
+  // The rows bring their own side padding.
+  rows: { marginHorizontal: -space.sm },
+  actions: { paddingTop: space.md },
+  sensor: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.xl,
-    paddingVertical: space.md,
+    gap: space.lg,
+    padding: space.md,
+    borderRadius: 12,
   },
-  text: { ...type.caption, color: '#8C8C8C', paddingHorizontal: space.lg, paddingTop: space.sm },
-  disclaimer: {
-    ...type.caption,
-    color: '#8C8C8C',
-    paddingHorizontal: space.xl,
-    paddingTop: space.sm,
+  sensorTop: { marginHorizontal: space.lg, marginTop: space.md },
+  swatch: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    height: 34,
+    borderRadius: 8,
+    overflow: 'hidden',
   },
 });

@@ -143,15 +143,77 @@ export function calibrationFactor(
   return factor > 0.75 && factor < 1.25 ? factor : null;
 }
 
+export interface FrameLine {
+  label: string;
+  ratio: number | null;
+  /** What the shape is used for. */
+  use: string;
+  group: 'cinema' | 'screen' | 'social';
+}
+
 /** Frame lines offered in the viewfinder; null = the recording format's own shape. */
-export const FRAME_LINES: readonly { label: string; ratio: number | null }[] = [
-  { label: 'Full', ratio: null },
-  { label: '2.39', ratio: 2.39 },
-  { label: '2.00', ratio: 2 },
-  { label: '1.85', ratio: 1.85 },
-  { label: '16:9', ratio: 16 / 9 },
-  { label: '4:3', ratio: 4 / 3 },
-  { label: '1:1', ratio: 1 },
-  { label: '4:5', ratio: 4 / 5 },
-  { label: '9:16', ratio: 9 / 16 },
+export const FRAME_LINES: readonly FrameLine[] = [
+  { label: 'Full', ratio: null, use: 'Whole recording format', group: 'cinema' },
+  { label: '2.76', ratio: 2.76, use: 'Ultra wide 70 mm', group: 'cinema' },
+  { label: '2.39', ratio: 2.39, use: 'Scope', group: 'cinema' },
+  { label: '2.20', ratio: 2.2, use: '70 mm', group: 'cinema' },
+  { label: '2.00', ratio: 2, use: 'Univisium, streaming', group: 'cinema' },
+  { label: '1.90', ratio: 1.896, use: 'DCI full, digital IMAX', group: 'cinema' },
+  { label: '1.85', ratio: 1.85, use: 'Flat', group: 'cinema' },
+  { label: '1.66', ratio: 1.66, use: 'European wide', group: 'cinema' },
+  { label: '1.43', ratio: 1.43, use: 'IMAX film', group: 'cinema' },
+  { label: '1.37', ratio: 1.375, use: 'Academy', group: 'cinema' },
+  { label: '16:9', ratio: 16 / 9, use: 'TV, web video', group: 'screen' },
+  { label: '3:2', ratio: 3 / 2, use: 'Photo', group: 'screen' },
+  { label: '4:3', ratio: 4 / 3, use: 'Classic TV', group: 'screen' },
+  { label: '1:1', ratio: 1, use: 'Square', group: 'social' },
+  { label: '4:5', ratio: 4 / 5, use: 'Feed portrait', group: 'social' },
+  { label: '9:16', ratio: 9 / 16, use: 'Vertical video', group: 'social' },
 ];
+
+/**
+ * The part of the sensor a frame line uses, in millimetres, and its share of the whole area.
+ * With an anamorphic lens the recorded area is narrower than the picture it makes.
+ */
+export function frameOnSensor(
+  sensor: { w: number; h: number },
+  squeeze: number,
+  ratio: number | null,
+): { w: number; h: number; share: number } {
+  const picture = cropToAspect({ x: sensor.w * squeeze, y: sensor.h }, ratio);
+  const w = picture.x / squeeze;
+  return { w, h: picture.y, share: (w * picture.y) / (sensor.w * sensor.h) };
+}
+
+/**
+ * The golden spiral as points in a box of 1 by 1. It is drawn in a golden rectangle and then
+ * stretched to the frame, as photo editors do. `corner` 0 to 3 mirrors it into each corner.
+ */
+export function goldenSpiral(corner = 0, turns = 9, steps = 32): { x: number; y: number }[] {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  let [x, y, w, h] = [0, 0, PHI, 1];
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < turns; i++) {
+    const side = i % 4;
+    // Each turn cuts a square off the left, top, right, then bottom, and rounds its corner.
+    const r = side % 2 === 0 ? h : w;
+    const [cx, cy] = [
+      [x + r, y + r],
+      [x, y + r],
+      [x + w - r, y],
+      [x + w, y + h - r],
+    ][side]!;
+    for (let k = i === 0 ? 0 : 1; k <= steps; k++) {
+      const a = Math.PI + (side * Math.PI) / 2 + (k / steps) * (Math.PI / 2);
+      out.push({ x: cx! + r * Math.cos(a), y: cy! + r * Math.sin(a) });
+    }
+    if (side === 0) x += r;
+    if (side === 1) y += r;
+    if (side % 2 === 0) w -= r;
+    else h -= r;
+  }
+  return out.map((p) => ({
+    x: corner & 1 ? 1 - p.x / PHI : p.x / PHI,
+    y: corner & 2 ? 1 - p.y : p.y,
+  }));
+}

@@ -8,6 +8,7 @@ import { initSentry, withSentry } from '../lib/sentry';
 import { ScopeProvider } from '../lib/scope';
 import { VocabularyProvider } from '../lib/vocabulary';
 import { SessionProvider, useSession } from '../lib/session';
+import { useTurn } from '../finder/turn';
 import { useTheme } from '../theme/tokens';
 
 initSentry();
@@ -28,6 +29,7 @@ export default withSentry(function RootLayout() {
 
 function Navigator() {
   const t = useTheme();
+  const turn = useTurn();
   const scheme = useColorScheme();
   const { state } = useSession();
   const signedIn = state.status === 'signed-in';
@@ -55,6 +57,8 @@ function Navigator() {
           contentStyle: { backgroundColor: t.canvas },
           // One consistent push transition on both platforms.
           animation: 'ios_from_right',
+          // The system may turn the app, but only screens opened from the viewfinder ask for it.
+          orientation: 'portrait_up',
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -81,12 +85,12 @@ function Navigator() {
           name="finder/live"
           options={{ headerShown: false, animation: 'fade', gestureEnabled: false }}
         />
-        <Stack.Screen name="finder/kit" options={{ title: 'Camera kit' }} />
-        <Stack.Screen name="finder/camera" options={{ title: 'Camera' }} />
-        <Stack.Screen name="finder/lens" options={{ title: 'Add lenses' }} />
+        <Stack.Screen name="finder/kit" options={{ title: 'My kit', orientation: turn }} />
+        <Stack.Screen name="finder/camera" options={{ title: 'Camera', orientation: turn }} />
+        <Stack.Screen name="finder/lens" options={{ title: 'Add lenses', orientation: turn }} />
         <Stack.Screen name="finder/calibrate" options={{ title: 'Calibrate' }} />
-        <Stack.Screen name="finder/list/[id]" options={{ title: 'Shot list' }} />
-        <Stack.Screen name="finder/shot/[id]" options={{ title: 'Shot' }} />
+        <Stack.Screen name="finder/list/[id]" options={{ title: 'Shot list', orientation: turn }} />
+        <Stack.Screen name="finder/shot/[id]" options={{ title: 'Shot', orientation: turn }} />
         <Stack.Screen name="credits" options={{ title: 'Data & open source' }} />
         <Stack.Screen name="settings" options={{ title: 'Menu' }} />
         <Stack.Screen name="blocked" options={{ title: 'Blocked members' }} />

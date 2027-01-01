@@ -1,4 +1,4 @@
-import type { CharacterParams, LookTable } from '@shootspot/shared/gear';
+import { lookAt, type CharacterParams, type LookTable } from '@shootspot/shared/gear';
 import {
   AlphaType,
   BlendMode,
@@ -118,10 +118,8 @@ const tinted = (c: Rgb, gain: number) =>
 /** The colour a look turns `c` into, so flares match the picture (grey in black and white). */
 function graded(c: Rgb, look: { table: LookTable; strength: number } | null): Rgb {
   if (!look) return c;
-  const { rgba, size, cols, width } = look.table;
-  const [r, g, b] = c.map((v) => Math.round(v * (size - 1))) as [number, number, number];
-  const at = (((Math.floor(b / cols) * size + g) * width + (b % cols) * size + r) * 4) | 0;
-  const mix = (i: 0 | 1 | 2) => c[i] + (rgba[at + i]! / 255 - c[i]) * look.strength;
+  const to = lookAt(look.table, [...c]);
+  const mix = (i: 0 | 1 | 2) => c[i] + (to[i] - c[i]) * look.strength;
   return [mix(0), mix(1), mix(2)];
 }
 
@@ -167,7 +165,6 @@ export function characterParts(
 
 type ColorFilter = ReturnType<typeof tinted>;
 export interface Developer {
-  paint: SkPaint;
   look: { effect: SkRuntimeEffect; uniforms: number[]; table: SkShader } | null;
   character: {
     effect: SkRuntimeEffect;
@@ -182,84 +179,92 @@ export interface Developer {
 }
 
 /**
+ * The lens character as one filter. It depends on the picture's size but not on its content, so
+ * the live image makes it once per setting instead of for every frame. `extent` is half the lens
+ * frame in pixels, `level` whether the frame's horizontal runs along the picture's x axis.
+ */
+export function characterFilter(
+  size: { w: number; h: number },
+  extent: { x: number; y: number },
+  level: boolean,
+  character: NonNullable<Developer['character']>,
+): SkImageFilter {
+  'worklet';
+  const F = Skia.ImageFilter;
+  const c = character.params;
+  const reach = Math.hypot(extent.x, extent.y);
+  const b = Skia.RuntimeShaderBuilder(character.effect);
+  b.setUniform('size', [size.w, size.h]);
+  b.setUniform('reach', [reach]);
+  b.setUniform('across', level ? [1, 0] : [0, 1]);
+  b.setUniform('distort', [c.distort]);
+  b.setUniform('vignette', [c.vignette]);
+  b.setUniform('soft', [c.soft]);
+  b.setUniform('fringe', [c.fringe]);
+  b.setUniform('lift', [c.lift]);
+  b.setUniform('oval', [c.oval]);
+  b.setUniform('shade', character.shade);
+  const base = F.MakeRuntimeShader(b, 'image', null);
+  let out: SkImageFilter = base;
+  if (character.glow || character.streak) {
+    const hot = F.MakeColorFilter(character.hot, base);
+    // Lamps and reflections only: what is bright over a larger area cancels itself out. For the
+    // streak only the height counts, or a sky would smear over the dark building beside it.
+    const lights = (sx: number, sy: number) =>
+      F.MakeBlend(
+        BlendMode.DstOut,
+        hot,
+        F.MakeColorFilter(character.wide, F.MakeBlur(sx, sy, TileMode.Clamp, hot)),
+      );
+    const around = reach * 0.08;
+    if (character.glow) {
+      const halo = F.MakeBlur(reach * 0.018, reach * 0.018, TileMode.Decal, lights(around, around));
+      out = F.MakeBlend(BlendMode.Screen, out, F.MakeColorFilter(character.glow, halo));
+    }
+    if (character.streak) {
+      const long = reach * 0.16;
+      const thin = reach * 0.0012;
+      const line = F.MakeBlur(
+        level ? long : thin,
+        level ? thin : long,
+        TileMode.Decal,
+        level ? lights(0, around) : lights(around, 0),
+      );
+      out = F.MakeBlend(BlendMode.Screen, out, F.MakeColorFilter(character.streak, line));
+    }
+  }
+  return out;
+}
+
+/**
  * Draws a picture with its look and lens character. The live image and the saved photo both go
- * through here, so they match. `extent` is half the lens frame in pixels, `level` whether the
- * frame's horizontal runs along the picture's x axis.
+ * through here, so they match.
  */
 export function drawDeveloped(
   canvas: SkCanvas,
   image: SkImage,
-  extent: { x: number; y: number },
-  level: boolean,
-  { paint, look, character }: Developer,
+  paint: SkPaint,
+  look: Developer['look'],
+  filter: SkImageFilter | null,
 ) {
   'worklet';
-  const w = image.width();
-  const h = image.height();
   const source = image.makeShaderOptions(
     TileMode.Clamp,
     TileMode.Clamp,
     FilterMode.Linear,
     MipmapMode.None,
   );
-  paint.setShader(
-    look ? look.effect.makeShaderWithChildren(look.uniforms, [source, look.table]) : source,
-  );
-  if (character) {
-    const F = Skia.ImageFilter;
-    const c = character.params;
-    const reach = Math.hypot(extent.x, extent.y);
-    const b = Skia.RuntimeShaderBuilder(character.effect);
-    b.setUniform('size', [w, h]);
-    b.setUniform('reach', [reach]);
-    b.setUniform('across', level ? [1, 0] : [0, 1]);
-    b.setUniform('distort', [c.distort]);
-    b.setUniform('vignette', [c.vignette]);
-    b.setUniform('soft', [c.soft]);
-    b.setUniform('fringe', [c.fringe]);
-    b.setUniform('lift', [c.lift]);
-    b.setUniform('oval', [c.oval]);
-    b.setUniform('shade', character.shade);
-    const base = F.MakeRuntimeShader(b, 'image', null);
-    let out: SkImageFilter = base;
-    if (character.glow || character.streak) {
-      const hot = F.MakeColorFilter(character.hot, base);
-      // Lamps and reflections only: what is bright over a larger area cancels itself out. For the
-      // streak only the height counts, or a sky would smear over the dark building beside it.
-      const lights = (sx: number, sy: number) =>
-        F.MakeBlend(
-          BlendMode.DstOut,
-          hot,
-          F.MakeColorFilter(character.wide, F.MakeBlur(sx, sy, TileMode.Clamp, hot)),
-        );
-      const around = reach * 0.08;
-      if (character.glow) {
-        const halo = F.MakeBlur(
-          reach * 0.018,
-          reach * 0.018,
-          TileMode.Decal,
-          lights(around, around),
-        );
-        out = F.MakeBlend(BlendMode.Screen, out, F.MakeColorFilter(character.glow, halo));
-      }
-      if (character.streak) {
-        const long = reach * 0.16;
-        const thin = reach * 0.0012;
-        const line = F.MakeBlur(
-          level ? long : thin,
-          level ? thin : long,
-          TileMode.Decal,
-          level ? lights(0, around) : lights(around, 0),
-        );
-        out = F.MakeBlend(BlendMode.Screen, out, F.MakeColorFilter(character.streak, line));
-      }
-    }
-    paint.setImageFilter(out);
-  } else {
-    paint.setImageFilter(null);
-  }
+  const shader = look
+    ? look.effect.makeShaderWithChildren(look.uniforms, [source, look.table])
+    : source;
+  paint.setShader(shader);
+  paint.setImageFilter(filter);
   // A rectangle, not drawImage: Skia ignores a paint's shader when it draws an image.
-  canvas.drawRect({ x: 0, y: 0, width: w, height: h }, paint);
+  canvas.drawRect({ x: 0, y: 0, width: image.width(), height: image.height() }, paint);
+  // The paint is used again and must not hold on to this picture.
+  paint.setShader(null);
+  if (shader !== source) shader.dispose();
+  source.dispose();
 }
 
 export function tableImage(t: LookTable): SkImage {
@@ -304,11 +309,11 @@ export async function develop(
   const h = image.height();
   const surface = Skia.Surface.MakeOffscreen(w, h);
   if (!surface) throw new Error('surface');
-  drawDeveloped(surface.getCanvas(), image, { x: w / 2 / cover.x, y: h / 2 / cover.y }, true, {
-    paint: Skia.Paint(),
-    ...lookParts(look),
-    ...characterParts(character, look),
-  });
+  const parts = characterParts(character, look).character;
+  const filter = parts
+    ? characterFilter({ w, h }, { x: w / 2 / cover.x, y: h / 2 / cover.y }, true, parts)
+    : null;
+  drawDeveloped(surface.getCanvas(), image, Skia.Paint(), lookParts(look).look, filter);
   surface.flush();
   return saveJpeg(surface.makeImageSnapshot().makeNonTextureImage()!, 'look.jpg');
 }

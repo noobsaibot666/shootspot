@@ -52,7 +52,11 @@ export default function CameraPicker() {
       style={{ backgroundColor: t.canvas }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      contentContainerStyle={{ paddingBottom: 60, paddingRight: insets.right }}
+      contentContainerStyle={{
+        paddingBottom: 60,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
       data={found}
       extraData={open}
       keyExtractor={key}

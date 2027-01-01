@@ -149,6 +149,7 @@ struct BrandHeader: View {
     HStack(spacing: 6) {
       Image("brand")
         .resizable()
+        .keepsColours()
         .frame(width: 20, height: 20)
         .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         .accessibilityHidden(true)
@@ -217,6 +218,16 @@ struct QuickActionsView: View {
 struct ActionTile: View {
   let action: QuickAction
   let filled: Bool
+  @Environment(\.widgetRenderingMode) private var mode
+
+  /// Tinted and clear Home Screens paint every colour the same, so there only the strength of
+  /// the background may differ: a solid tile would swallow its own text.
+  private var tinted: Bool { mode != .fullColor }
+  private var ink: Color { filled && !tinted ? Color("onInk") : Color("ink") }
+  private var background: Color {
+    if tinted { return Color.primary.opacity(filled ? 0.28 : 0.12) }
+    return filled ? Color("ink") : Color("surface")
+  }
 
   var body: some View {
     Link(destination: action.url) {
@@ -234,17 +245,29 @@ struct ActionTile: View {
           .lineLimit(1)
           .minimumScaleFactor(0.8)
       }
-      .foregroundStyle(filled ? Color("onInk") : Color("ink"))
+      .foregroundStyle(ink)
       .padding(10)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       .background(
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .fill(filled ? Color("ink") : Color("surface"))
+          .fill(background)
       )
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(action.accessibility)
     .accessibilityAddTraits(.isButton)
+  }
+}
+
+extension Image {
+  /// Without this the app icon becomes a blank square on a tinted Home Screen.
+  @ViewBuilder
+  func keepsColours() -> some View {
+    if #available(iOS 18.0, *) {
+      widgetAccentedRenderingMode(.fullColor)
+    } else {
+      self
+    }
   }
 }
 

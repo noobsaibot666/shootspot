@@ -203,6 +203,10 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
   3. Copy each project's **DSN** (Settings → Client Keys). Claude adds the server DSNs to the NAS `.env`; the app DSN goes in with the next native build.
   4. Under Settings → Security & Privacy, turn on **Data Scrubber** and **Prevent Storing of IP Addresses**.
 
+- [ ] **3.7b Sign Claude in to Sentry** ⏱ 1 min, so it can read the errors and fix them. The server is already set up on the Mac for this project:
+  1. In a terminal, in the project folder, start `claude`, type `/mcp`, choose **sentry** and sign in through the browser.
+  2. Ask Claude: "read the open Sentry issues of ShootSpot and fix what we can".
+
 - [x] **3.8 Load NAS images `43acc49`** (polish round: likes, photo tone). Done 2026-10-17: migration 0006 (`likes`) applied, API healthy.
 - [ ] **3.9 Field test away from home over Tailscale (D-30).** Install Tailscale on the phone, sign in to the same tailnet as the NAS, and use the release build (`tools/android-local.ps1 -Release`) on mobile data. Note anything that feels slow, stutters or looks off.
   - [x] Checked 2026-10-17: the NAS Tailscale app (`ix-tailscale-tailscale-1`) advertises only `192.168.178.146/32` (the NAS, nothing else at home), and the Nothing phone reached `http://192.168.178.146:4400/ready` on mobile data.
@@ -252,7 +256,11 @@ Create a free account at cloudflare.com and add your domain. This lets phones re
 - [ ] **4.11 Viewfinder field test (2.1.0)** ⏱ 20 min, through TestFlight. Say when you want the build; Claude uploads one only when you ask:
   - [ ] Stand 3 m from a wall or door you can measure. In the viewfinder pick **Full Frame**, **35 mm**, frame lines **Full**, phone sideways. The frame should cover **3.09 m** of the wall across (3% tolerance: 2.99 to 3.18 m). Repeat with 85 mm: **1.27 m** (1.23 to 1.31 m).
   - [ ] If you have a real camera with you, compare the same lens side by side.
-  - [ ] Turn on **Sun compass** and point at something whose direction you know (or the sun), first upright, then sideways. The direction should stay within 15° in both. Also check that notes read upright when the phone is sideways.
+  - [ ] **Calibrate** (options → Calibrate this phone) with a sheet of A4 paper at 50 cm. Is it clear what to do at every step?
+  - [ ] Turn on **Sun path**. On a clear day, point at the real sun: the yellow marker should sit on it, within about 15°, upright and sideways (turned both ways). Never look at the sun through other optics.
+  - [ ] Switch **Composition lines** (thirds, golden, spiral), **Centre cross** and **Level** on and off: each must appear and disappear at once.
+  - [ ] Phone sideways: open camera, lens, character, frame, look and options. Everything must read the way you hold the phone. Then open _My kit_, a shot list and a shot from there: the whole screen must turn with you, and turn back when you return upright.
+  - [ ] **Stability:** leave **Character → Anamorphic** on for five minutes while you frame shots. In build 25 this closed the app after about half a minute.
   - [ ] **Compare / Through lens** (top right, phone sideways): in Compare the scene stands still while the arrows change the frame; in Through lens the frame fills the screen. Is the difference between lenses clear now?
   - [ ] Tap **Lens** and pick spherical, anamorphic, primes and zooms. Tap **Character** and try Vintage and Anamorphic with a lamp in the picture (Anamorphic draws a blue streak). Say if it is too strong, too weak, or stutters.
   - [ ] Take a shot: allow photo access, then find it in the camera roll. The character must look the same in the photo as on the screen.

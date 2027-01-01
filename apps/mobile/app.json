@@ -4,7 +4,7 @@
     "slug": "shootspot",
     "scheme": "shootspot",
     "version": "2.1.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {

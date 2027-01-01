@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
-import { Alert, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { GlassGlyph, SensorGlyph } from '../../finder/glyphs';
 import {
   activeKit,
   getFinder,
+  lensRange,
+  lensType,
   mm,
   newKit,
   setFinder,
@@ -17,13 +20,14 @@ import {
   Card,
   Chip,
   Field,
+  Heading,
   IconButton,
-  Label,
-  ListRow,
   Mono,
   Row,
   Screen,
+  Tap,
 } from '../../ui';
+import { Icon, type IconName } from '../../ui/icon';
 
 /** The kit in use: its camera, its lenses, and switching between saved kits. */
 export default function KitScreen() {
@@ -69,55 +73,80 @@ export default function KitScreen() {
 
   return (
     <Screen scroll>
-      <Row wrap>
-        {finder.kits.map((k) => (
-          <Chip
-            key={k.id}
-            label={k.name || 'Unnamed kit'}
-            selected={k.id === kit.id}
-            onPress={() => setFinder({ kitId: k.id })}
-          />
-        ))}
-        <Button label="New kit" icon="add" kind="ghost" size="small" onPress={addKit} />
-      </Row>
+      <Section icon="bag" title="Kit">
+        <Row wrap>
+          {finder.kits.map((k) => (
+            <Chip
+              key={k.id}
+              label={k.name || 'Unnamed kit'}
+              selected={k.id === kit.id}
+              onPress={() => setFinder({ kitId: k.id })}
+            />
+          ))}
+          <Button label="New kit" icon="add" kind="ghost" size="small" onPress={addKit} />
+        </Row>
+        <Field
+          label="Name"
+          value={kit.name}
+          maxLength={40}
+          onChangeText={(name) => updateKit(kit.id, { name })}
+        />
+      </Section>
 
-      <Field
-        label="Kit name"
-        value={kit.name}
-        maxLength={40}
-        onChangeText={(name) => updateKit(kit.id, { name })}
-      />
-
-      <View style={{ gap: space.sm }}>
-        <Label>Camera</Label>
-        <Card style={{ padding: 0 }}>
-          <ListRow label={kit.camera.name} onPress={() => router.push('/finder/camera')} />
+      <Section icon="video" title="Camera">
+        <Card style={{ gap: space.md }}>
+          <Tap
+            accessibilityRole="button"
+            accessibilityLabel={`Camera: ${kit.camera.name}, ${kit.camera.format}. Change`}
+            onPress={() => router.push('/finder/camera')}
+            scaleTo={0.98}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}
+          >
+            <View style={[styles.art, { backgroundColor: t.raised }]}>
+              <SensorGlyph
+                sensor={kit.camera}
+                width={60}
+                height={42}
+                color={t.ink}
+                muted={t.muted}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[type.headline, { color: t.ink }]}>{kit.camera.name}</Text>
+              <Text style={[type.caption, { color: t.muted }]}>{kit.camera.format}</Text>
+              <Mono style={{ color: t.muted }}>
+                {mm(kit.camera.w)} × {mm(kit.camera.h)} mm
+              </Mono>
+            </View>
+            <Icon name="forward" size={18} color={t.muted} />
+          </Tap>
+          {kit.camera.assumed ? (
+            <Text style={[type.caption, { color: t.muted }]}>
+              Full sensor width assumed. A cropped recording mode frames tighter.
+            </Text>
+          ) : null}
         </Card>
-        <Mono style={{ color: t.muted }}>
-          {kit.camera.format} · {mm(kit.camera.w)} × {mm(kit.camera.h)} mm
-        </Mono>
-        {kit.camera.assumed ? (
-          <Text style={[type.caption, { color: t.muted }]}>
-            Full sensor width assumed. A cropped recording mode frames tighter.
-          </Text>
-        ) : null}
-      </View>
+      </Section>
 
-      <View style={{ gap: space.sm }}>
-        <Label>Lenses</Label>
+      <Section
+        icon="aperture"
+        title="Lenses"
+        detail={kit.lenses.length ? String(kit.lenses.length) : undefined}
+      >
         {kit.lenses.length === 0 ? <Body muted>Add a lens set to start framing.</Body> : null}
         {kit.lenses.map((l) => (
-          <Card key={l.id} style={{ gap: space.sm }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[type.bodyStrong, { color: t.ink }]}>{l.name}</Text>
-                <Text style={[type.caption, { color: t.muted }]}>
-                  {l.squeeze > 1 ? `Anamorphic ${l.squeeze}×` : 'Spherical'}
-                  {l.zoom ? ` · ${mm(l.zoom[0])}–${mm(l.zoom[1])} mm zoom` : ''}
-                </Text>
+          <Card key={l.id} style={{ gap: space.md }}>
+            <Row style={{ gap: space.lg }}>
+              <View style={[styles.art, { backgroundColor: t.raised }]}>
+                <GlassGlyph anamorphic={l.squeeze > 1} color={t.ink} size={36} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.headline, { color: t.ink }]}>{l.name}</Text>
+                <Text style={[type.caption, { color: t.muted }]}>{lensType(l)}</Text>
+                <Mono style={{ color: t.muted }}>{lensRange(l)}</Mono>
               </View>
               <IconButton
-                icon="remove"
+                icon="trash"
                 label={`Remove ${l.name}`}
                 onPress={() =>
                   updateKit(kit.id, { lenses: kit.lenses.filter((x) => x.id !== l.id) })
@@ -125,16 +154,19 @@ export default function KitScreen() {
               />
             </Row>
             {l.all && l.all.length > 1 ? (
-              <Row wrap>
-                {l.all.map((v) => (
-                  <Chip
-                    key={v}
-                    label={`${mm(v)} mm`}
-                    selected={l.mm!.includes(v)}
-                    onPress={() => toggleFocal(l, v)}
-                  />
-                ))}
-              </Row>
+              <View style={{ gap: space.sm }}>
+                <Text style={[type.caption, { color: t.muted }]}>Packed, in mm</Text>
+                <Row wrap>
+                  {l.all.map((v) => (
+                    <Chip
+                      key={v}
+                      label={mm(v)}
+                      selected={l.mm!.includes(v)}
+                      onPress={() => toggleFocal(l, v)}
+                    />
+                  ))}
+                </Row>
+              </View>
             ) : null}
           </Card>
         ))}
@@ -144,11 +176,45 @@ export default function KitScreen() {
           kind="secondary"
           onPress={() => router.push('/finder/lens')}
         />
-      </View>
+      </Section>
 
       {finder.kits.length > 1 ? (
-        <Button label="Delete this kit" kind="ghost" onPress={removeKit} />
+        <Button label="Delete this kit" icon="trash" kind="ghost" onPress={removeKit} />
       ) : null}
     </Screen>
   );
 }
+
+function Section(props: {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  children: React.ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: space.md }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.sm,
+          paddingTop: space.md,
+          borderTopWidth: 1,
+          borderColor: t.divider,
+        }}
+      >
+        <Icon name={props.icon} size={22} color={t.ink} />
+        <View style={{ flex: 1 }}>
+          <Heading>{props.title}</Heading>
+        </View>
+        {props.detail ? <Text style={[type.body, { color: t.muted }]}>{props.detail}</Text> : null}
+      </View>
+      {props.children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  art: { width: 72, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+});
