@@ -43,6 +43,11 @@ Rules:
     - Character → Anamorphic with a lamp in view: a horizontal streak, live and in the photo, phone sideways and upright;
     - a shot also appears in the gallery under Pictures/ShootSpot, without a permission question;
     - import a `.cube`, export a shot image and a PDF.
+  - **Update 2027-01-01 (mac):** the Kotlin modules now compile, and a debug build ran on a Mac emulator (Pixel 9, Android 16). Live look and character, sun path, sideways screens, saving a shot and the gallery copy work there. **Still needs a real Android phone:** everything in the list above, plus the sun path against the real sun.
+    - Minimum Android is now 8 (API 26, D-50). Run a clean prebuild so it takes effect.
+    - Android names sideways left/right the opposite way to iOS. Use `useHeld()` (`src/capture/held.ts`) for anything on screen; the camera outputs take the raw value.
+    - The live look tries the camera's own image format first, then RGB if nothing usable arrives within 4 seconds (`src/finder/look-camera.tsx`). The emulator needs RGB; please note which one a real phone uses.
+    - The Scout, Viewfinder and Nearby widgets now show a real preview in the widget picker.
 
 - 2026-10-22 mac → windows: **Next NAS deploy: API images from `main` or later.** The API now checks mail at startup (it logs `MAIL: SMTP login ok`, or `MAIL: …` with the reason, and sends it to Sentry). Email codes weren't arriving because `MAIL_FROM` was an @me.com address (see HANDWORK, "Email codes not arriving"); the owner is moving it to `no-reply@expose-u.com`.
 
